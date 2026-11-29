@@ -4,6 +4,7 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const zlib = require("node:zlib");
 const MapData = require("./public/js/mapData.js");
 
 const PORT = parseInt(process.env.PORT || "8099", 10);
@@ -21,31 +22,34 @@ const MIME = {
   ".jpg": "image/jpeg",
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
+  ".mp3": "audio/mpeg",
   ".ttf": "font/ttf",
   ".svg": "image/svg+xml",
 };
 
+const COMPRESSIBLE_EXTS = new Set([".html", ".css", ".js", ".json", ".svg", ".glb"]);
+const staticCache = new Map();
+
 // ==================== ZERO-DEP RFC 6455 WEBSOCKET CODEC ====================
 function encodeWsFrame(text) {
-  const payload = Buffer.from(text, "utf8");
-  const len = payload.length;
-  let header;
-  if (len < 126) {
-    header = Buffer.allocUnsafe(2);
-    header[0] = 0x81;
-    header[1] = len;
-  } else if (len < 65536) {
-    header = Buffer.allocUnsafe(4);
-    header[0] = 0x81;
-    header[1] = 126;
-    header.writeUInt16BE(len, 2);
+  const payloadLen = Buffer.byteLength(text, "utf8");
+  let headerLen = 2;
+  if (payloadLen >= 126 && payloadLen < 65536) headerLen = 4;
+  else if (payloadLen >= 65536) headerLen = 10;
+
+  const frame = Buffer.allocUnsafe(headerLen + payloadLen);
+  frame[0] = 0x81;
+  if (headerLen === 2) {
+    frame[1] = payloadLen;
+  } else if (headerLen === 4) {
+    frame[1] = 126;
+    frame.writeUInt16BE(payloadLen, 2);
   } else {
-    header = Buffer.allocUnsafe(10);
-    header[0] = 0x81;
-    header[1] = 127;
-    header.writeBigUInt64BE(BigInt(len), 2);
+    frame[1] = 127;
+    frame.writeBigUInt64BE(BigInt(payloadLen), 2);
   }
-  return Buffer.concat([header, payload]);
+  frame.write(text, headerLen, payloadLen, "utf8");
+  return frame;
 }
 
 function sendWs(client, obj) {
@@ -686,15 +690,51 @@ const server = http.createServer((req, res) => {
       return res.end("Not Found");
     }
     const ext = path.extname(fullPath).toLowerCase();
-    res.writeHead(200, {
+    const cacheCtrl = ext === ".glb" || ext === ".ttf" || ext === ".png" || ext === ".mp3" || ext === ".ogg"
+      ? "public, max-age=3600"
+      : "no-cache";
+
+    let entry = staticCache.get(fullPath);
+    if (!entry || entry.mtimeMs !== st.mtimeMs || entry.size !== st.size) {
+      const raw = fs.readFileSync(fullPath);
+      const gz = COMPRESSIBLE_EXTS.has(ext) && raw.length > 512
+        ? zlib.gzipSync(raw, { level: 6 })
+        : null;
+      entry = {
+        mtimeMs: st.mtimeMs,
+        size: st.size,
+        etag: `"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}"`,
+        raw,
+        gz: gz && gz.length < raw.length ? gz : null,
+      };
+      staticCache.set(fullPath, entry);
+    }
+
+    if (req.headers["if-none-match"] === entry.etag) {
+      res.writeHead(304, { ETag: entry.etag, "Cache-Control": cacheCtrl });
+      return res.end();
+    }
+
+    const acceptEnc = String(req.headers["accept-encoding"] || "");
+    const sendGz = Boolean(entry.gz && /\bgzip\b/i.test(acceptEnc));
+    const body = sendGz ? entry.gz : entry.raw;
+    const headers = {
       "Content-Type": MIME[ext] || "application/octet-stream",
-      "Cache-Control": ext === ".glb" || ext === ".ttf" || ext === ".png" ? "public, max-age=3600" : "no-cache",
-    });
-    fs.createReadStream(fullPath).pipe(res);
+      "Content-Length": body.length,
+      "Cache-Control": cacheCtrl,
+      ETag: entry.etag,
+    };
+    if (sendGz) {
+      headers["Content-Encoding"] = "gzip";
+      headers.Vary = "Accept-Encoding";
+    }
+    res.writeHead(200, headers);
+    res.end(body);
   });
 });
 
 server.on("upgrade", (req, socket) => {
+  socket.setNoDelay(true);
   const key = req.headers["sec-websocket-key"];
   if (!key) {
     socket.destroy();
@@ -839,7 +879,7 @@ server.on("upgrade", (req, socket) => {
   }
 
   socket.on("data", (chunk) => {
-    client.buffer = Buffer.concat([client.buffer, chunk]);
+    client.buffer = client.buffer.length ? Buffer.concat([client.buffer, chunk]) : chunk;
     parseWsFrames(client, handleClientMsg, () => {
       client.closed = true;
       detachFromRoom();

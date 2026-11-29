@@ -10,8 +10,6 @@
 
       const tl = new THREE.TextureLoader();
       this.tex = {
-        smoke: tl.load("/assets/vfx/smoke_04.png"),
-        magic: tl.load("/assets/vfx/magic_05.png"),
         spark: tl.load("/assets/vfx/spark_04.png"),
         star: tl.load("/assets/vfx/star_07.png"),
         circle: tl.load("/assets/vfx/circle_05.png"),
@@ -77,7 +75,13 @@
 
       const pts = new THREE.Points(geo, this.fireflyMat);
       pts.frustumCulled = false;
+      this.fireflyGeo = geo;
       this.root.add(pts);
+    }
+
+    setQuality(q) {
+      if (!this.fireflyGeo) return;
+      this.fireflyGeo.setDrawRange(0, q === "low" ? 100 : q === "medium" ? 180 : 240);
     }
 
     _initBurstPool() {

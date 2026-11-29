@@ -40,7 +40,8 @@
   moonLight.shadow.bias = -0.0005;
   scene.add(moonLight);
 
-  // Warm plaza lanterns
+  // Warm plaza lanterns (scaled dynamically by quality preset)
+  const plazaLights = [];
   const lanternOffsets = [
     [0, 3.2, 0],
     [-10, 2.8, -8],
@@ -51,16 +52,21 @@
   for (const [lx, ly, lz] of lanternOffsets) {
     const pt = new THREE.PointLight(0xffb464, 3.4, 18, 1.6);
     pt.position.set(lx, ly, lz);
+    pt.matrixAutoUpdate = false;
+    pt.updateMatrix();
     scene.add(pt);
+    plazaLights.push(pt);
   }
 
-  // Ground + Plaza cobble ring + Boundary fence posts
+  // Ground + Plaza cobble ring + Boundary fence posts (static world matrices frozen)
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(52, 52),
     new THREE.MeshStandardMaterial({ color: 0x16221b, roughness: 0.94, metalness: 0.04 })
   );
   ground.rotation.x = -Math.PI * 0.5;
   ground.receiveShadow = true;
+  ground.matrixAutoUpdate = false;
+  ground.updateMatrix();
   scene.add(ground);
 
   const plaza = new THREE.Mesh(
@@ -70,6 +76,8 @@
   plaza.rotation.x = -Math.PI * 0.5;
   plaza.position.y = 0.01;
   plaza.receiveShadow = true;
+  plaza.matrixAutoUpdate = false;
+  plaza.updateMatrix();
   scene.add(plaza);
 
   // Perimeter boundary wall posts
@@ -91,6 +99,9 @@
     }
   }
   fenceInst.instanceMatrix.needsUpdate = true;
+  fenceInst.frustumCulled = false;
+  fenceInst.matrixAutoUpdate = false;
+  fenceInst.updateMatrix();
   scene.add(fenceInst);
 
   const vfx = new window.VillageVFX(scene, THREE);
@@ -101,6 +112,51 @@
   const entityVisuals = new Map();
   const nameplatePool = new Map();
   const snapshotMap = new Map();
+
+  // Shared player accessory GPU resources (zero allocation across morphs)
+  const SHARED_LANTERN_GEO = new THREE.SphereGeometry(0.14, 10, 8);
+  const SHARED_LANTERN_MAT = new THREE.MeshBasicMaterial({ color: 0xffd470 });
+  const SHARED_RING_GEO = new THREE.RingGeometry(0.5, 0.62, 24);
+  const SHARED_RING_MAT = new THREE.MeshBasicMaterial({
+    color: 0x52f7de,
+    transparent: true,
+    opacity: 0.65,
+    side: THREE.DoubleSide,
+  });
+
+  // Cached DOM references + equality cache to avoid per-tick layout thrashing
+  const DOM = {
+    hudPhase: document.getElementById("hudPhase"),
+    hudTimer: document.getElementById("hudTimer"),
+    hudAlive: document.getElementById("hudAlive"),
+    hudRole: document.getElementById("hudRole"),
+    roleCardBox: document.getElementById("roleCardBox"),
+    hpFill: document.getElementById("hpFill"),
+    hudHpTxt: document.getElementById("hudHpTxt"),
+    hudScore: document.getElementById("hudScore"),
+    hudSubStatus: document.getElementById("hudSubStatus"),
+    disguiseBar: document.getElementById("disguiseBar"),
+    skillBar: document.getElementById("skillBar"),
+    pFps: document.getElementById("pFps"),
+    pPing: document.getElementById("pPing"),
+    pCalls: document.getElementById("pCalls"),
+    pTris: document.getElementById("pTris"),
+  };
+  let propSlotEls = [];
+  const hudCache = {
+    phaseTxt: "",
+    timerTxt: "",
+    aliveTxt: "",
+    roleKey: "",
+    hpPct: -1,
+    hpTxt: "",
+    scoreTxt: "",
+    subTxt: "",
+    activeDisguise: "",
+  };
+
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
 
   const localState = {
     inMatch: false,
@@ -121,6 +177,7 @@
     jumpQueued: false,
     quality: "medium",
     lastInputSent: 0,
+    lastSentInput: { f: 0, r: 0, yaw: 0 },
     stepTimer: 0,
   };
 
@@ -141,8 +198,13 @@
       renderer.shadowMap.enabled = true;
       moonLight.castShadow = true;
     }
+    const activeLights = q === "low" ? 1 : q === "medium" ? 3 : plazaLights.length;
+    for (let i = 0; i < plazaLights.length; i++) {
+      plazaLights[i].visible = i < activeLights;
+    }
+    vfx.setQuality(q);
     renderer.setPixelRatio(dpr);
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(viewW, viewH);
     document.querySelectorAll("[data-q]").forEach((b) => b.classList.toggle("active", b.dataset.q === q));
   }
 
@@ -230,28 +292,101 @@
     return g;
   }
 
+  const NO_SHADOW_MODELS = new Set([
+    "bush.glb",
+    "prop_cat.glb",
+    "prop_mushroom.glb",
+    "prop_chair.glb",
+    "prop_fox.glb",
+  ]);
+
+  function freezeObjectMatrices(obj) {
+    obj.traverse((o) => {
+      o.matrixAutoUpdate = false;
+      o.updateMatrix();
+    });
+  }
+
+  // Batch repeated static village models into single GPU InstancedMesh calls
   function buildStaticVillage() {
+    const groupsByModel = new Map();
+    const enqueue = (modelFile, x, z, rotY, scaleRatio) => {
+      if (!groupsByModel.has(modelFile)) groupsByModel.set(modelFile, []);
+      groupsByModel.get(modelFile).push({ x, z, rotY, scale: scaleRatio || 1 });
+    };
+
     for (const lm of MapData.LANDMARKS) {
-      const m = modelsCache[lm.model].clone(true);
-      m.position.set(lm.x, 0, lm.z);
-      m.rotation.y = lm.rotY;
-      scene.add(m);
+      enqueue(lm.model, lm.x, lm.z, lm.rotY, 1);
     }
     for (const f of MapData.FOLIAGE) {
-      const m = modelsCache[f.model].clone(true);
-      m.position.set(f.x, 0, f.z);
-      m.rotation.y = f.rotY;
       const ratio = f.height / (f.model === "pine.glb" ? 5.2 : 1.15);
-      m.scale.multiplyScalar(ratio);
-      scene.add(m);
+      enqueue(f.model, f.x, f.z, f.rotY, ratio);
     }
     for (const dp of MapData.DECO_PROPS) {
       const spec = MapData.DISGUISE_MAP[dp.type];
       if (!spec) continue;
-      const m = modelsCache[spec.model].clone(true);
-      m.position.set(dp.x, 0, dp.z);
-      m.rotation.y = dp.rotY;
-      scene.add(m);
+      enqueue(spec.model, dp.x, dp.z, dp.rotY, 1);
+    }
+
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    const placePos = new THREE.Vector3();
+    const placeQuat = new THREE.Quaternion();
+    const placeScale = new THREE.Vector3();
+    const placeMat = new THREE.Matrix4();
+    const instMat = new THREE.Matrix4();
+
+    for (const [modelFile, placements] of groupsByModel) {
+      const base = modelsCache[modelFile];
+      if (!base) continue;
+
+      if (placements.length === 1) {
+        const p = placements[0];
+        const m = base.clone(true);
+        m.position.set(p.x, 0, p.z);
+        m.rotation.y = p.rotY;
+        if (Math.abs(p.scale - 1) > 0.01) m.scale.multiplyScalar(p.scale);
+        freezeObjectMatrices(m);
+        scene.add(m);
+        continue;
+      }
+
+      base.position.set(0, 0, 0);
+      base.rotation.set(0, 0, 0);
+      base.scale.set(1, 1, 1);
+      base.updateMatrixWorld(true);
+
+      const submeshes = [];
+      base.traverse((o) => {
+        if (o.isMesh) {
+          submeshes.push({
+            geometry: o.geometry,
+            material: o.material,
+            localMatrix: o.matrixWorld.clone(),
+          });
+        }
+      });
+
+      const castShadow = !NO_SHADOW_MODELS.has(modelFile);
+      for (const sub of submeshes) {
+        const inst = new THREE.InstancedMesh(sub.geometry, sub.material, placements.length);
+        inst.castShadow = castShadow;
+        inst.receiveShadow = true;
+        inst.frustumCulled = false;
+
+        for (let i = 0; i < placements.length; i++) {
+          const p = placements[i];
+          placePos.set(p.x, 0, p.z);
+          placeQuat.setFromAxisAngle(yAxis, p.rotY);
+          placeScale.setScalar(p.scale);
+          placeMat.compose(placePos, placeQuat, placeScale);
+          instMat.multiplyMatrices(placeMat, sub.localMatrix);
+          inst.setMatrixAt(i, instMat);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.matrixAutoUpdate = false;
+        inst.updateMatrix();
+        scene.add(inst);
+      }
     }
   }
 
@@ -276,16 +411,12 @@
 
   function buildPlayerVisual(p) {
     const group = new THREE.Group();
-    const disposables = [];
     let meshModel;
     if (p.r === "hunter") {
       meshModel = cloneNormalized("hunter_knight.glb", 1.65);
-      const lanternGeo = new THREE.SphereGeometry(0.14, 12, 10);
-      const lanternMat = new THREE.MeshBasicMaterial({ color: 0xffd470 });
-      const lantern = new THREE.Mesh(lanternGeo, lanternMat);
+      const lantern = new THREE.Mesh(SHARED_LANTERN_GEO, SHARED_LANTERN_MAT);
       lantern.position.set(0.42, 1.08, -0.32);
       group.add(lantern);
-      disposables.push(lanternGeo, lanternMat);
     } else {
       const spec = MapData.DISGUISE_MAP[p.d] || MapData.DISGUISE_TYPES[0];
       meshModel = cloneNormalized(spec.model, spec.height);
@@ -294,13 +425,10 @@
 
     // Own player highlight ring
     if (p.id === localState.youId) {
-      const ringGeo = new THREE.RingGeometry(0.5, 0.62, 24);
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0x52f7de, transparent: true, opacity: 0.65, side: THREE.DoubleSide });
-      const ring = new THREE.Mesh(ringGeo, ringMat);
+      const ring = new THREE.Mesh(SHARED_RING_GEO, SHARED_RING_MAT);
       ring.rotation.x = -Math.PI * 0.5;
       ring.position.y = 0.03;
       group.add(ring);
-      disposables.push(ringGeo, ringMat);
     }
 
     group.position.set(p.x, p.y, p.z);
@@ -309,7 +437,6 @@
 
     return {
       group,
-      disposables,
       role: p.r,
       disguise: p.d,
       targetPos: new THREE.Vector3(p.x, p.y, p.z),
@@ -321,17 +448,26 @@
   function disposePlayerVisual(vis) {
     if (!vis) return;
     scene.remove(vis.group);
-    if (vis.disposables) {
-      for (const item of vis.disposables) item.dispose();
-    }
   }
 
   function syncSnapshot(snap) {
     localState.phase = snap.phase;
-    document.getElementById("hudPhase").textContent =
+    const phaseTxt =
       snap.phase === "HIDING" ? "CHỜ ẨN THÂN" : snap.phase === "HUNTING" ? "THỢ SĂN ĐANG LÙNG" : snap.phase;
-    document.getElementById("hudTimer").textContent = String(Math.ceil(snap.phaseTimer));
-    document.getElementById("hudAlive").textContent = String(snap.aliveHiders);
+    if (hudCache.phaseTxt !== phaseTxt) {
+      hudCache.phaseTxt = phaseTxt;
+      DOM.hudPhase.textContent = phaseTxt;
+    }
+    const timerTxt = String(Math.ceil(snap.phaseTimer));
+    if (hudCache.timerTxt !== timerTxt) {
+      hudCache.timerTxt = timerTxt;
+      DOM.hudTimer.textContent = timerTxt;
+    }
+    const aliveTxt = String(snap.aliveHiders);
+    if (hudCache.aliveTxt !== aliveTxt) {
+      hudCache.aliveTxt = aliveTxt;
+      DOM.hudAlive.textContent = aliveTxt;
+    }
 
     const seenIds = new Set();
     for (const p of snap.players) {
@@ -365,7 +501,7 @@
         entityVisuals.delete(id);
         snapshotMap.delete(id);
         const np = nameplatePool.get(id);
-        if (np) { np.remove(); nameplatePool.delete(id); }
+        if (np) { np.el.remove(); nameplatePool.delete(id); }
       }
     }
 
@@ -403,38 +539,58 @@
   }
 
   function updatePersonalHUD(p) {
-    const roleEl = document.getElementById("hudRole");
-    const roleCard = document.getElementById("roleCardBox");
-    roleEl.textContent = p.r === "hunter" ? "⚔️ THỢ SĂN" : p.r === "spectator" ? "👻 KHÁN GIẢ" : "🎭 PHE TRỐN";
-    roleEl.style.color = p.r === "hunter" ? "#ff5e7e" : p.r === "spectator" ? "#93a4ca" : "#4df3d8";
-    if (roleCard) roleCard.classList.toggle("role-hunter", p.r === "hunter");
+    if (hudCache.roleKey !== p.r) {
+      hudCache.roleKey = p.r;
+      DOM.hudRole.textContent = p.r === "hunter" ? "⚔️ THỢ SĂN" : p.r === "spectator" ? "👻 KHÁN GIẢ" : "🎭 PHE TRỐN";
+      DOM.hudRole.style.color = p.r === "hunter" ? "#ff5e7e" : p.r === "spectator" ? "#93a4ca" : "#4df3d8";
+      if (DOM.roleCardBox) DOM.roleCardBox.classList.toggle("role-hunter", p.r === "hunter");
+    }
 
-    const pct = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.mhp)) * 100));
-    document.getElementById("hpFill").style.width = pct + "%";
-    document.getElementById("hudHpTxt").textContent = `${p.hp} / ${p.mhp}`;
-    document.getElementById("hudScore").textContent = String(p.sc);
+    const pct = Math.round(Math.max(0, Math.min(100, (p.hp / Math.max(1, p.mhp)) * 100)));
+    if (hudCache.hpPct !== pct) {
+      hudCache.hpPct = pct;
+      DOM.hpFill.style.width = pct + "%";
+    }
+    const hpTxt = `${p.hp} / ${p.mhp}`;
+    if (hudCache.hpTxt !== hpTxt) {
+      hudCache.hpTxt = hpTxt;
+      DOM.hudHpTxt.textContent = hpTxt;
+    }
+    const scoreTxt = String(p.sc);
+    if (hudCache.scoreTxt !== scoreTxt) {
+      hudCache.scoreTxt = scoreTxt;
+      DOM.hudScore.textContent = scoreTxt;
+    }
 
-    const subEl = document.getElementById("hudSubStatus");
-    if (subEl) {
+    if (DOM.hudSubStatus) {
+      let subTxt;
       if (p.r === "hunter") {
-        subEl.textContent = localState.phase === "HIDING" ? "Đang chờ hết 18s ẩn thân..." : "Cầm đèn lồng • Chém hụt -8 HP";
+        subTxt = localState.phase === "HIDING" ? "Đang chờ hết 18s ẩn thân..." : "Cầm đèn lồng • Chém hụt -8 HP";
       } else if (p.r === "spectator") {
-        subEl.textContent = "Chế độ Khán Giả • WASD bay tự do";
+        subTxt = "Chế độ Khán Giả • WASD bay tự do";
       } else {
         const dLabel = (MapData.DISGUISE_MAP[p.d] && MapData.DISGUISE_MAP[p.d].label) || p.d;
-        subEl.textContent = `Vật thể: ${dLabel}${p.lk ? " • Đã Khóa Góc" : ""}`;
+        subTxt = `Vật thể: ${dLabel}${p.lk ? " • Đã Khóa Góc" : ""}`;
+      }
+      if (hudCache.subTxt !== subTxt) {
+        hudCache.subTxt = subTxt;
+        DOM.hudSubStatus.textContent = subTxt;
       }
     }
 
-    const dBar = document.getElementById("disguiseBar");
-    const sBar = document.getElementById("skillBar");
+    const dBar = DOM.disguiseBar;
+    const sBar = DOM.skillBar;
     const mode = (p.r === "hider" && p.a === 1) ? "hider" : p.r === "hunter" ? "hunter" : "spectator";
 
     if (mode === "hider") {
-      dBar.classList.remove("hidden");
-      dBar.querySelectorAll("[data-morph]").forEach((b) => {
-        b.classList.toggle("active", b.dataset.morph === p.d);
-      });
+      if (dBar.classList.contains("hidden")) dBar.classList.remove("hidden");
+      if (hudCache.activeDisguise !== p.d) {
+        hudCache.activeDisguise = p.d;
+        for (let i = 0; i < propSlotEls.length; i++) {
+          const b = propSlotEls[i];
+          b.classList.toggle("active", b.dataset.morph === p.d);
+        }
+      }
       if (sBar._mode !== "hider") {
         sBar._mode = "hider";
         sBar.innerHTML = `
@@ -442,38 +598,44 @@
           <button class="btn sm gold" id="btnTaunt">[T] Huýt Sáo (+25đ)</button>
           <button class="btn sm" id="btnNearMorph">[E] Biến Giống Vật Gần</button>
         `;
-        document.getElementById("btnLock").onclick = () => net.toggleLock();
-        document.getElementById("btnTaunt").onclick = () => net.taunt();
+        sBar._btnLock = document.getElementById("btnLock");
+        sBar._btnTaunt = document.getElementById("btnTaunt");
+        sBar._btnLock.onclick = () => net.toggleLock();
+        sBar._btnTaunt.onclick = () => net.taunt();
         document.getElementById("btnNearMorph").onclick = morphNearestProp;
       }
-      const btnLock = document.getElementById("btnLock");
+      const btnLock = sBar._btnLock;
       const lockTxt = `[F] ${p.lk ? "Đã Khóa Góc" : "Khóa Góc"}`;
-      btnLock.classList.toggle("active", p.lk === 1);
+      if (btnLock._lk !== p.lk) {
+        btnLock._lk = p.lk;
+        btnLock.classList.toggle("active", p.lk === 1);
+      }
       if (btnLock.textContent !== lockTxt) btnLock.textContent = lockTxt;
 
-      const btnTaunt = document.getElementById("btnTaunt");
+      const btnTaunt = sBar._btnTaunt;
       const tauntDisabled = p.tcd > 0;
       const tauntTxt = `[T] Huýt Sáo ${tauntDisabled ? `(${p.tcd.toFixed(0)}s)` : "(+25đ)"}`;
       if (btnTaunt.disabled !== tauntDisabled) btnTaunt.disabled = tauntDisabled;
       if (btnTaunt.textContent !== tauntTxt) btnTaunt.textContent = tauntTxt;
     } else if (mode === "hunter") {
-      dBar.classList.add("hidden");
+      if (!dBar.classList.contains("hidden")) dBar.classList.add("hidden");
       if (sBar._mode !== "hunter") {
         sBar._mode = "hunter";
         sBar.innerHTML = `
           <button class="btn sm gold" id="btnAtk">[Click / Space] Đập Đuốc Kiểm Tra</button>
           <button class="btn sm primary" id="btnRadar">[Q] Radar Đèn Lồng</button>
         `;
+        sBar._btnRadar = document.getElementById("btnRadar");
         document.getElementById("btnAtk").onclick = () => net.attack();
-        document.getElementById("btnRadar").onclick = () => net.radar();
+        sBar._btnRadar.onclick = () => net.radar();
       }
-      const btnRadar = document.getElementById("btnRadar");
+      const btnRadar = sBar._btnRadar;
       const radarDisabled = p.rcd > 0;
       const radarTxt = `[Q] Radar Đèn Lồng ${radarDisabled ? `(${p.rcd.toFixed(0)}s)` : ""}`;
       if (btnRadar.disabled !== radarDisabled) btnRadar.disabled = radarDisabled;
       if (btnRadar.textContent !== radarTxt) btnRadar.textContent = radarTxt;
     } else {
-      dBar.classList.add("hidden");
+      if (!dBar.classList.contains("hidden")) dBar.classList.add("hidden");
       if (sBar._mode !== "spectator") {
         sBar._mode = "spectator";
         sBar.innerHTML = `<span style="font-size:12px;color:var(--muted)">Đang quan sát trận đấu (WASD bay tự do)</span>`;
@@ -504,7 +666,7 @@
       cat: "🐱",
       mushroom: "🍄",
     };
-    const dBar = document.getElementById("disguiseBar");
+    const dBar = DOM.disguiseBar;
     dBar.innerHTML = MapData.DISGUISE_TYPES.map(
       (d, idx) =>
         `<button class="prop-slot" data-morph="${d.id}">` +
@@ -513,6 +675,7 @@
         `<span class="ps-name">${d.label}</span>` +
         `</button>`
     ).join("");
+    propSlotEls = Array.from(dBar.querySelectorAll("[data-morph]"));
     dBar.addEventListener("click", (e) => {
       const b = e.target.closest("[data-morph]");
       if (b) net.morph(b.dataset.morph);
@@ -759,7 +922,9 @@
     });
 
     window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      camera.aspect = viewW / viewH;
       camera.updateProjectionMatrix();
       setQuality(localState.quality);
     });
@@ -781,32 +946,48 @@
           (localState.myRole === "hider" && snap.r === "hider") ||
           snap.r === "hunter");
 
-      let el = nameplatePool.get(id);
+      let entry = nameplatePool.get(id);
       if (!showTag) {
-        if (el) el.style.display = "none";
+        if (entry && entry.visible) {
+          entry.el.style.display = "none";
+          entry.visible = false;
+        }
         continue;
       }
-      if (!el) {
-        el = document.createElement("div");
+      if (!entry) {
+        const el = document.createElement("div");
         el.className = "nameplate";
         npLayer.appendChild(el);
-        nameplatePool.set(id, el);
+        entry = { el, visible: false, text: "", color: "" };
+        nameplatePool.set(id, entry);
       }
 
       projVec.copy(vis.group.position);
       projVec.y += snap.r === "hunter" ? 2.0 : 1.3;
       projVec.project(camera);
       if (projVec.z > 1) {
-        el.style.display = "none";
+        if (entry.visible) {
+          entry.el.style.display = "none";
+          entry.visible = false;
+        }
         continue;
       }
-      const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
-      const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
-      el.style.display = "block";
-      el.style.left = sx + "px";
-      el.style.top = sy + "px";
-      el.textContent = snap.n;
-      el.style.color = snap.r === "hunter" ? "#ff88a0" : "#52f7de";
+      const sx = ((projVec.x * 0.5 + 0.5) * viewW) | 0;
+      const sy = ((-projVec.y * 0.5 + 0.5) * viewH) | 0;
+      if (!entry.visible) {
+        entry.el.style.display = "block";
+        entry.visible = true;
+      }
+      entry.el.style.transform = `translate3d(${sx}px,${sy}px,0) translate(-50%,-100%)`;
+      if (entry.text !== snap.n) {
+        entry.text = snap.n;
+        entry.el.textContent = snap.n;
+      }
+      const nextColor = snap.r === "hunter" ? "#ff88a0" : "#52f7de";
+      if (entry.color !== nextColor) {
+        entry.color = nextColor;
+        entry.el.style.color = nextColor;
+      }
     }
   }
 
@@ -821,16 +1002,27 @@
     prev = now;
     elapsed += dt;
 
-    // Send local player movement at ~20Hz when in match
+    // Send local player movement at ~20Hz when active, throttled to 2Hz heartbeat when idle
     if (localState.inMatch && now - localState.lastInputSent >= 48) {
       const f = (localState.keys["KeyW"] || localState.keys["ArrowUp"] ? 1 : 0) -
                 (localState.keys["KeyS"] || localState.keys["ArrowDown"] ? 1 : 0);
       const r = (localState.keys["KeyD"] || localState.keys["ArrowRight"] ? 1 : 0) -
                 (localState.keys["KeyA"] || localState.keys["ArrowLeft"] ? 1 : 0);
-      net.sendInput(f, r, localState.camYaw, localState.jumpQueued);
-      localState.jumpQueued = false;
-      localState.lastInputSent = now;
-      if (Math.abs(f) + Math.abs(r) > 0 && localState.myAlive && now - localState.stepTimer > 380) {
+      const prevIn = localState.lastSentInput;
+      const changed =
+        f !== prevIn.f ||
+        r !== prevIn.r ||
+        localState.jumpQueued ||
+        Math.abs(localState.camYaw - prevIn.yaw) > 0.002;
+      if (changed || now - localState.lastInputSent >= 500) {
+        net.sendInput(f, r, localState.camYaw, localState.jumpQueued);
+        prevIn.f = f;
+        prevIn.r = r;
+        prevIn.yaw = localState.camYaw;
+        localState.jumpQueued = false;
+        localState.lastInputSent = now;
+      }
+      if ((f !== 0 || r !== 0) && localState.myAlive && now - localState.stepTimer > 380) {
         audio.play("step", 0.2);
         localState.stepTimer = now;
       }
@@ -873,10 +1065,10 @@
     fpsCount++;
     fpsTime += dt;
     if (fpsTime >= 0.3) {
-      document.getElementById("pFps").textContent = String(Math.round(fpsCount / fpsTime));
-      document.getElementById("pPing").textContent = net.pingMs + "ms";
-      document.getElementById("pCalls").textContent = String(renderer.info.render.calls);
-      document.getElementById("pTris").textContent = renderer.info.render.triangles.toLocaleString();
+      DOM.pFps.textContent = String(Math.round(fpsCount / fpsTime));
+      DOM.pPing.textContent = net.pingMs + "ms";
+      DOM.pCalls.textContent = String(renderer.info.render.calls);
+      DOM.pTris.textContent = renderer.info.render.triangles.toLocaleString();
       fpsCount = 0;
       fpsTime = 0;
     }

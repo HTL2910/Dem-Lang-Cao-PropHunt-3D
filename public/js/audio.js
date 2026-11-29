@@ -5,27 +5,23 @@
     constructor() {
       this.muted = false;
       this.ctx = null;
-      this.clips = Object.create(null);
-      this.ambience = null;
       this.unlocked = false;
-
-      const files = {
-        morph: "/assets/audio/magic1.wav",
-        radar: "/assets/audio/spell.wav",
+      this.files = {
+        morph: "/assets/audio/magic1.mp3",
+        radar: "/assets/audio/spell.mp3",
         hit: "/assets/audio/impactWood_heavy_000.ogg",
         step: "/assets/audio/footstep_grass_000.ogg",
         taunt: "/assets/audio/creature_monster_01.ogg",
         win: "/assets/audio/jingles_PIZZI00.ogg",
       };
-      for (const [k, url] of Object.entries(files)) {
-        const a = new Audio(url);
-        a.preload = "auto";
-        a.volume = 0.45;
-        this.clips[k] = a;
-      }
-      this.ambience = new Audio("/assets/audio/wind_whoosh_loop.ogg");
-      this.ambience.loop = true;
-      this.ambience.volume = 0.14;
+      this.buffers = Object.create(null);
+      this._decoding = false;
+      this.ambience = null;
+
+      // Fixed 3-voice <audio> fallback pool (zero DOM node churn before AudioContext unlock)
+      this._pool = [new Audio(), new Audio(), new Audio()];
+      for (const a of this._pool) a.preload = "none";
+      this._poolIdx = 0;
     }
 
     unlock() {
@@ -36,8 +32,30 @@
         if (AudioCtx && !this.ctx) this.ctx = new AudioCtx();
         if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
       } catch (_) {}
+
+      this._preloadBuffers();
+
+      if (!this.ambience) {
+        this.ambience = new Audio("/assets/audio/wind_whoosh_loop.ogg");
+        this.ambience.loop = true;
+        this.ambience.volume = 0.14;
+      }
       if (!this.muted && this.ambience) {
         this.ambience.play().catch(() => {});
+      }
+    }
+
+    _preloadBuffers() {
+      if (!this.ctx || this._decoding) return;
+      this._decoding = true;
+      for (const [k, url] of Object.entries(this.files)) {
+        fetch(url)
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab) : null))
+          .then((buf) => {
+            if (buf) this.buffers[k] = buf;
+          })
+          .catch(() => {});
       }
     }
 
@@ -51,12 +69,31 @@
 
     play(name, vol) {
       if (this.muted) return;
-      const base = this.clips[name];
-      if (!base) return;
+      const gainVal = Math.max(0, Math.min(1, vol || 0.45));
+      const buf = this.buffers[name];
+      if (this.ctx && buf) {
+        try {
+          if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+          const src = this.ctx.createBufferSource();
+          const gain = this.ctx.createGain();
+          src.buffer = buf;
+          gain.gain.value = gainVal;
+          src.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start(0);
+          return;
+        } catch (_) {}
+      }
+
+      const url = this.files[name];
+      if (!url) return;
       try {
-        const inst = base.cloneNode(true);
-        inst.volume = Math.max(0, Math.min(1, vol || 0.45));
-        inst.play().catch(() => this._synthFallback(name));
+        const voice = this._pool[this._poolIdx];
+        this._poolIdx = (this._poolIdx + 1) % this._pool.length;
+        voice.src = url;
+        voice.currentTime = 0;
+        voice.volume = gainVal;
+        voice.play().catch(() => this._synthFallback(name));
       } catch (_) {
         this._synthFallback(name);
       }
