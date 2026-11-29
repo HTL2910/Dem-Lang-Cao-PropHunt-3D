@@ -17,7 +17,9 @@
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.2;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x070c1a);
@@ -30,7 +32,7 @@
   const moonLight = new THREE.DirectionalLight(0xa8c9ff, 1.65);
   moonLight.position.set(14, 24, 12);
   moonLight.castShadow = true;
-  moonLight.shadow.mapSize.set(1024, 1024);
+  moonLight.shadow.mapSize.set(512, 512);
   moonLight.shadow.camera.left = -24;
   moonLight.shadow.camera.right = 24;
   moonLight.shadow.camera.top = 24;
@@ -38,20 +40,21 @@
   moonLight.shadow.camera.near = 2;
   moonLight.shadow.camera.far = 65;
   moonLight.shadow.bias = -0.0005;
+  moonLight.matrixAutoUpdate = false;
+  moonLight.updateMatrix();
   scene.add(moonLight);
 
-  // Warm plaza lanterns (scaled dynamically by quality preset)
+  // Warm plaza lanterns (always visible; intensity modulated by quality so shaders never recompile)
   const plazaLights = [];
   const lanternOffsets = [
     [0, 3.2, 0],
     [-10, 2.8, -8],
-    [10, 2.8, -8],
-    [-10, 2.8, 9],
     [10, 2.8, 9],
   ];
   for (const [lx, ly, lz] of lanternOffsets) {
-    const pt = new THREE.PointLight(0xffb464, 3.4, 18, 1.6);
+    const pt = new THREE.PointLight(0xffb464, 3.4, 20, 1.55);
     pt.position.set(lx, ly, lz);
+    pt.visible = true;
     pt.matrixAutoUpdate = false;
     pt.updateMatrix();
     scene.add(pt);
@@ -109,7 +112,9 @@
   const net = new window.NetClient();
 
   const modelsCache = Object.create(null);
+  const modelsAnims = Object.create(null);
   const entityVisuals = new Map();
+  const ambientMixers = [];
   const nameplatePool = new Map();
   const snapshotMap = new Map();
 
@@ -186,23 +191,24 @@
     const rawPr = window.devicePixelRatio || 1;
     let dpr = 1.0;
     if (q === "low") {
-      dpr = 1.0;
+      dpr = 0.85;
       renderer.shadowMap.enabled = false;
       moonLight.castShadow = false;
     } else if (q === "medium") {
-      dpr = Math.min(rawPr, 1.25);
+      dpr = 1.0;
       renderer.shadowMap.enabled = true;
       moonLight.castShadow = true;
     } else {
-      dpr = Math.min(rawPr, 1.75);
+      dpr = Math.min(rawPr, 1.5);
       renderer.shadowMap.enabled = true;
       moonLight.castShadow = true;
     }
-    const activeLights = q === "low" ? 1 : q === "medium" ? 3 : plazaLights.length;
+    const activeLights = q === "low" ? 1 : q === "medium" ? 2 : plazaLights.length;
     for (let i = 0; i < plazaLights.length; i++) {
-      plazaLights[i].visible = i < activeLights;
+      plazaLights[i].intensity = i < activeLights ? 3.4 : 0;
     }
     vfx.setQuality(q);
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
     renderer.setPixelRatio(dpr);
     renderer.setSize(viewW, viewH);
     document.querySelectorAll("[data-q]").forEach((b) => b.classList.toggle("active", b.dataset.q === q));
@@ -262,6 +268,7 @@
               "/assets/models/" + fn,
               (gltf) => {
                 modelsCache[fn] = normalizeModelTemplate(gltf.scene, modelHeights[fn]);
+                modelsAnims[fn] = gltf.animations || [];
                 done++;
                 badge.textContent = `Đang nạp 3D: ${done}/${files.length}`;
                 resolve();
@@ -274,22 +281,52 @@
     );
 
     buildStaticVillage();
+    renderer.shadowMap.needsUpdate = true;
+    vfx.prewarm(renderer, camera);
+    renderer.compile(scene, camera);
     badge.textContent = `✓ Sẵn sàng (${files.length} GLBs)`;
     document.getElementById("btnQuickPlay").disabled = false;
     document.getElementById("btnCreateRoom").disabled = false;
     document.getElementById("btnJoinRoom").disabled = false;
   }
 
-  function cloneNormalized(fn, targetHeight) {
+  function cloneAnimatedModel(fn, targetHeight) {
     const base = modelsCache[fn];
-    if (!base) return new THREE.Group();
+    if (!base) return { model: new THREE.Group(), mixer: null, actions: {} };
+
     const g = base.clone(true);
     const baseH = base.userData.height || targetHeight;
     if (targetHeight && baseH) {
       const mul = targetHeight / baseH;
       if (Math.abs(mul - 1) > 0.02) g.scale.multiplyScalar(mul);
     }
-    return g;
+
+    // Rebind any SkinnedMesh skeletons to the cloned bone hierarchy so instances animate independently
+    const bonesByName = new Map();
+    g.traverse((o) => {
+      if (o.isBone) bonesByName.set(o.name, o);
+    });
+    g.traverse((o) => {
+      if (o.isSkinnedMesh && o.skeleton) {
+        const oldSkel = o.skeleton;
+        const clonedBones = oldSkel.bones.map((b) => bonesByName.get(b.name) || b);
+        const clonedInverses = oldSkel.boneInverses.map((m) => m.clone());
+        o.bind(new THREE.Skeleton(clonedBones, clonedInverses), o.bindMatrix.clone());
+        o.frustumCulled = false;
+      }
+    });
+
+    const clips = modelsAnims[fn];
+    if (!clips || !clips.length) {
+      return { model: g, mixer: null, actions: {} };
+    }
+
+    const mixer = new THREE.AnimationMixer(g);
+    const actions = Object.create(null);
+    for (let i = 0; i < clips.length; i++) {
+      actions[clips[i].name] = mixer.clipAction(clips[i]);
+    }
+    return { model: g, mixer, actions };
   }
 
   const NO_SHADOW_MODELS = new Set([
@@ -345,7 +382,16 @@
         m.position.set(p.x, 0, p.z);
         m.rotation.y = p.rotY;
         if (Math.abs(p.scale - 1) > 0.01) m.scale.multiplyScalar(p.scale);
-        freezeObjectMatrices(m);
+        const clips = modelsAnims[modelFile];
+        if (clips && clips.length) {
+          const ambMixer = new THREE.AnimationMixer(m);
+          const swayClip = clips.find((c) => c.name === "Wind_Sway") || clips[0];
+          const act = ambMixer.clipAction(swayClip);
+          act.setLoop(THREE.LoopRepeat, Infinity).play();
+          ambientMixers.push(ambMixer);
+        } else {
+          freezeObjectMatrices(m);
+        }
         scene.add(m);
         continue;
       }
@@ -409,17 +455,47 @@
     el._tid = setTimeout(() => el.classList.add("hidden"), (sec || 3.5) * 1000);
   }
 
+  function setLoopAnimation(vis, name, fadeSec) {
+    if (!vis || !vis.mixer || !vis.actions) return;
+    if (vis.currentLoop === name) return;
+    const nextAct = vis.actions[name] || vis.actions.Idle || Object.values(vis.actions)[0];
+    if (!nextAct) return;
+    if (vis.activeLoop && vis.activeLoop !== nextAct) {
+      vis.activeLoop.fadeOut(fadeSec || 0.16);
+    }
+    nextAct.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).setLoop(THREE.LoopRepeat, Infinity).fadeIn(fadeSec || 0.16).play();
+    vis.activeLoop = nextAct;
+    vis.currentLoop = name;
+  }
+
+  function playOneShotAnimation(vis, name) {
+    if (!vis || !vis.mixer || !vis.actions) return;
+    const act = vis.actions[name];
+    if (!act) return;
+    if (vis.activeLoop) vis.activeLoop.fadeOut(0.08);
+    act.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).setLoop(THREE.LoopOnce, 1);
+    act.clampWhenFinished = false;
+    act.fadeIn(0.06).play();
+    vis.oneShotUntil = elapsed + Math.max(0.15, act.getClip().duration - 0.08);
+    vis.currentLoop = "";
+  }
+
   function buildPlayerVisual(p) {
     const group = new THREE.Group();
-    let meshModel;
+    const targetFn = p.r === "hunter"
+      ? "hunter_knight.glb"
+      : ((MapData.DISGUISE_MAP[p.d] || MapData.DISGUISE_TYPES[0]).model);
+    const targetH = p.r === "hunter"
+      ? 1.65
+      : ((MapData.DISGUISE_MAP[p.d] || MapData.DISGUISE_TYPES[0]).height);
+
+    const animRes = cloneAnimatedModel(targetFn, targetH);
+    const meshModel = animRes.model;
+
     if (p.r === "hunter") {
-      meshModel = cloneNormalized("hunter_knight.glb", 1.65);
       const lantern = new THREE.Mesh(SHARED_LANTERN_GEO, SHARED_LANTERN_MAT);
       lantern.position.set(0.42, 1.08, -0.32);
       group.add(lantern);
-    } else {
-      const spec = MapData.DISGUISE_MAP[p.d] || MapData.DISGUISE_TYPES[0];
-      meshModel = cloneNormalized(spec.model, spec.height);
     }
     group.add(meshModel);
 
@@ -435,18 +511,32 @@
     group.rotation.y = p.ry;
     scene.add(group);
 
-    return {
+    const vis = {
       group,
+      animRoot: meshModel,
+      mixer: animRes.mixer,
+      actions: animRes.actions,
+      activeLoop: null,
+      currentLoop: "",
+      oneShotUntil: 0,
+      smoothMove: 0,
       role: p.r,
       disguise: p.d,
+      locked: p.lk === 1,
       targetPos: new THREE.Vector3(p.x, p.y, p.z),
       targetRotY: p.ry,
       alive: p.a === 1,
     };
+    setLoopAnimation(vis, "Idle", 0.01);
+    return vis;
   }
 
   function disposePlayerVisual(vis) {
     if (!vis) return;
+    if (vis.mixer) {
+      vis.mixer.stopAllAction();
+      vis.mixer.uncacheRoot(vis.animRoot || vis.group);
+    }
     scene.remove(vis.group);
   }
 
@@ -491,6 +581,7 @@
       }
       vis.group.visible = visibleInWorld;
       vis.alive = p.a === 1;
+      vis.locked = p.lk === 1;
       vis.targetPos.set(p.x, p.y, p.z);
       vis.targetRotY = p.ry;
     }
@@ -517,9 +608,13 @@
     } else if (ev.kind === "taunt") {
       vfx.triggerTaunt(ev.x, ev.y, ev.z);
       audio.play("taunt", 0.5);
+      playOneShotAnimation(entityVisuals.get(ev.id), "Taunt");
       addFeed(`🔔 ${ev.name} vừa phát tiếng huýt sáo khiêu khích!`, "#ffd470");
     } else if (ev.kind === "attack") {
       audio.play("hit", ev.hit ? 0.65 : 0.25);
+      const atkVis = entityVisuals.get(ev.id);
+      playOneShotAnimation(atkVis, "Attack");
+      vfx.triggerSlash(ev.x, ev.y, ev.z, atkVis ? atkVis.targetRotY : 0);
       if (ev.hit) vfx.triggerHit(ev.x, ev.y, ev.z, false);
     } else if (ev.kind === "caught") {
       vfx.triggerHit(ev.x, ev.y, ev.z, true);
@@ -740,6 +835,7 @@
   net.on("state", syncSnapshot);
   net.on("round_end", (m) => {
     audio.play("win", 0.55);
+    vfx.triggerVictory(0, 0.2, 0);
     document.getElementById("roundWinnerTitle").textContent = m.winner;
     document.getElementById("roundScoreList").innerHTML = m.scores
       .map((s) => `<div class="roster-chip"><strong>${s.name}</strong> (${s.role}) — ${s.score}đ</div>`)
@@ -995,9 +1091,13 @@
   let elapsed = 0;
   let fpsCount = 0;
   let fpsTime = 0;
+  let frameTick = 0;
 
   function animate(now) {
     requestAnimationFrame(animate);
+    if (document.hidden) { prev = now; return; }
+    frameTick++;
+    if (!localState.inMatch && (frameTick & 1) === 1) return;
     const dt = Math.min(0.05, (now - prev) * 0.001);
     prev = now;
     elapsed += dt;
@@ -1028,14 +1128,39 @@
       }
     }
 
-    // Interpolate all entities smoothly
+    // Interpolate all entities smoothly & drive Blender AnimationMixers
     const lerpAlpha = 1 - Math.exp(-dt * 14);
     for (const vis of entityVisuals.values()) {
+      const moveDelta = Math.hypot(
+        vis.targetPos.x - vis.group.position.x,
+        vis.targetPos.z - vis.group.position.z
+      );
+      vis.smoothMove = vis.smoothMove * 0.8 + (moveDelta > 0.03 ? 1 : 0) * 0.2;
+
       vis.group.position.lerp(vis.targetPos, lerpAlpha);
       let diff = vis.targetRotY - vis.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       vis.group.rotation.y += diff * lerpAlpha;
+
+      if (vis.mixer && vis.group.visible) {
+        if (vis.role === "hider" && vis.locked && elapsed >= vis.oneShotUntil) {
+          if (vis.mixer.timeScale !== 0) {
+            setLoopAnimation(vis, "Idle", 0.05);
+            vis.mixer.setTime(0);
+            vis.mixer.timeScale = 0;
+          }
+        } else {
+          if (vis.mixer.timeScale === 0) vis.mixer.timeScale = 1;
+          if (elapsed >= vis.oneShotUntil) {
+            setLoopAnimation(vis, vis.smoothMove > 0.22 ? "Run" : "Idle", 0.14);
+          }
+          vis.mixer.update(dt);
+        }
+      }
+    }
+    for (let i = 0; i < ambientMixers.length; i++) {
+      ambientMixers[i].update(dt);
     }
 
     // Camera follow
@@ -1058,7 +1183,10 @@
       camera.lookAt(0, 1.4, -2.5);
     }
 
-    vfx.update(dt, elapsed);
+    vfx.update(dt, elapsed, camera);
+    if (renderer.shadowMap.enabled && localState.inMatch && (frameTick & 1) === 0) {
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(scene, camera);
     updateNameplates();
 

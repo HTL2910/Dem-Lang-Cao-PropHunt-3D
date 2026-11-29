@@ -9,15 +9,14 @@
       this.scene.add(this.root);
 
       const tl = new THREE.TextureLoader();
-      this.tex = {
-        spark: tl.load("/assets/vfx/spark_04.png"),
-        star: tl.load("/assets/vfx/star_07.png"),
-        circle: tl.load("/assets/vfx/circle_05.png"),
-      };
-
+      this.sparkTex = tl.load("/assets/vfx/spark_04.png");
       this._initFireflies();
-      this._initBurstPool();
-      this._initRingPool();
+
+      this.engine = window.VFX100Engine ? new window.VFX100Engine(scene, THREE, { lightMode: true }) : null;
+    }
+
+    prewarm(renderer, camera) {
+      if (this.engine && this.engine.prewarm) this.engine.prewarm(renderer, camera);
     }
 
     _initFireflies() {
@@ -41,7 +40,7 @@
       this.fireflyMat = new THREE.ShaderMaterial({
         uniforms: {
           uTime: { value: 0 },
-          uMap: { value: this.tex.spark },
+          uMap: { value: this.sparkTex },
         },
         vertexShader: `
           attribute vec3 aSeed;
@@ -80,168 +79,78 @@
     }
 
     setQuality(q) {
-      if (!this.fireflyGeo) return;
-      this.fireflyGeo.setDrawRange(0, q === "low" ? 100 : q === "medium" ? 180 : 240);
-    }
-
-    _initBurstPool() {
-      const THREE = this.THREE;
-      this.maxBurst = 280;
-      this._bPos = new Float32Array(this.maxBurst * 3);
-      this._bVel = new Float32Array(this.maxBurst * 3);
-      this._bCol = new Float32Array(this.maxBurst * 3);
-      this._bLife = new Float32Array(this.maxBurst);
-      this._bActive = false;
-
-      const geo = new THREE.BufferGeometry();
-      this._bPosAttr = new THREE.BufferAttribute(this._bPos, 3);
-      this._bColAttr = new THREE.BufferAttribute(this._bCol, 3);
-      this._bPosAttr.setUsage(THREE.DynamicDrawUsage);
-      this._bColAttr.setUsage(THREE.DynamicDrawUsage);
-      geo.setAttribute("position", this._bPosAttr);
-      geo.setAttribute("color", this._bColAttr);
-
-      const mat = new THREE.PointsMaterial({
-        size: 0.55,
-        map: this.tex.star,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.92,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      this.burstPts = new THREE.Points(geo, mat);
-      this.burstPts.frustumCulled = false;
-      this.burstPts.visible = false;
-      this.root.add(this.burstPts);
-    }
-
-    _initRingPool() {
-      const THREE = this.THREE;
-      this.rings = [];
-      const geo = new THREE.PlaneGeometry(1, 1);
-      geo.rotateX(-Math.PI * 0.5);
-      for (let i = 0; i < 12; i++) {
-        const mat = new THREE.MeshBasicMaterial({
-          map: this.tex.circle,
-          color: 0x52f7de,
-          transparent: true,
-          opacity: 0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.visible = false;
-        this.root.add(mesh);
-        this.rings.push({ mesh, mat, life: 0, maxLife: 1, maxScale: 4 });
+      if (this.fireflyGeo) {
+        this.fireflyGeo.setDrawRange(0, q === "low" ? 100 : q === "medium" ? 180 : 240);
       }
+      if (this.engine) this.engine.setQuality(q);
     }
 
-    _spawnRing(x, y, z, colorHex, maxScale, duration) {
-      for (let i = 0; i < this.rings.length; i++) {
-        const r = this.rings[i];
-        if (r.life <= 0) {
-          r.mesh.position.set(x, y + 0.08, z);
-          r.mesh.scale.setScalar(0.4);
-          r.mat.color.setHex(colorHex);
-          r.mat.opacity = 0.9;
-          r.life = duration;
-          r.maxLife = duration;
-          r.maxScale = maxScale;
-          r.mesh.visible = true;
-          return;
-        }
-      }
-    }
-
-    _spawnBurst(x, y, z, count, rCol, gCol, bCol, spdScale) {
-      let spawned = 0;
-      for (let i = 0; i < this.maxBurst && spawned < count; i++) {
-        if (this._bLife[i] <= 0) {
-          const i3 = i * 3;
-          const th = Math.random() * Math.PI * 2;
-          const up = 0.6 + Math.random() * 1.4;
-          const spd = (1.2 + Math.random() * 2.4) * (spdScale || 1);
-          this._bPos[i3] = x;
-          this._bPos[i3 + 1] = y;
-          this._bPos[i3 + 2] = z;
-          this._bVel[i3] = Math.cos(th) * spd;
-          this._bVel[i3 + 1] = up * spd;
-          this._bVel[i3 + 2] = Math.sin(th) * spd;
-          this._bCol[i3] = rCol;
-          this._bCol[i3 + 1] = gCol;
-          this._bCol[i3 + 2] = bCol;
-          this._bLife[i] = 0.45 + Math.random() * 0.4;
-          spawned++;
-        }
-      }
-      this._bActive = true;
-      this.burstPts.visible = true;
-      this._bPosAttr.needsUpdate = true;
-      this._bColAttr.needsUpdate = true;
+    play(idOrKey, x, y, z, opts) {
+      if (!this.engine) return null;
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) ? y : 0;
+      const pz = Number.isFinite(z) ? z : 0;
+      const merged = Object.assign({ scale: 0.42 }, opts || {});
+      return this.engine.play(idOrKey, px, py, pz, merged);
     }
 
     triggerMorph(x, y, z) {
-      this._spawnBurst(x, y + 0.3, z, 36, 0.65, 0.45, 1.0, 0.9);
-      this._spawnRing(x, 0.05, z, 0xa28eff, 2.8, 0.65);
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) ? y : 0;
+      const pz = Number.isFinite(z) ? z : 0;
+      this.play("arcane_morph_poof", px, py + 0.1, pz, { scale: 0.38 });
     }
 
     triggerTaunt(x, y, z) {
-      this._spawnBurst(x, y + 0.5, z, 32, 1.0, 0.82, 0.3, 1.1);
-      this._spawnRing(x, 0.06, z, 0xffd470, 7.5, 1.25);
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) ? y : 0;
+      const pz = Number.isFinite(z) ? z : 0;
+      this.play("ph_taunt_whistle", px, py + 0.15, pz, { scale: 0.46 });
     }
 
     triggerRadar(x, y, z) {
-      this._spawnRing(x, 0.08, z, 0x52f7de, 22.0, 1.5);
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) ? y : 0;
+      const pz = Number.isFinite(z) ? z : 0;
+      this.play("ph_lantern_radar", px, py + 0.05, pz, { scale: 0.72 });
+    }
+
+    triggerSlash(x, y, z, yaw) {
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) ? y : 0;
+      const pz = Number.isFinite(z) ? z : 0;
+      const pyaw = Number.isFinite(yaw) ? yaw : 0;
+      this.play("fire_torch_slash", px, py, pz, { yaw: pyaw, scale: 0.36 });
+    }
+
+    triggerLock(x, y, z) {
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) ? y : 0;
+      const pz = Number.isFinite(z) ? z : 0;
+      this.play("ph_prop_lock_seal", px, py, pz, { scale: 0.32 });
     }
 
     triggerHit(x, y, z, caught) {
-      this._spawnBurst(x, y + 0.4, z, caught ? 64 : 28, 1.0, caught ? 0.35 : 0.7, 0.45, 1.25);
-      if (caught) this._spawnRing(x, 0.08, z, 0xff6e8a, 5.5, 0.9);
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) ? y : 0;
+      const pz = Number.isFinite(z) ? z : 0;
+      if (caught) {
+        this.play("cmb_catch_banish", px, py + 0.1, pz, { scale: 0.48 });
+      } else {
+        this.play("cmb_wood_hit", px, py + 0.15, pz, { scale: 0.34 });
+      }
     }
 
-    update(dt, elapsed) {
+    triggerVictory(x, y, z) {
+      const px = Number.isFinite(x) ? x : 0;
+      const py = Number.isFinite(y) && y !== 0 ? y : 0.2;
+      const pz = Number.isFinite(z) ? z : 0;
+      this.play("ph_grand_finale", px, py, pz, { scale: 0.7 });
+    }
+
+    update(dt, elapsed, camera) {
       this.fireflyMat.uniforms.uTime.value = elapsed;
-
-      for (let i = 0; i < this.rings.length; i++) {
-        const r = this.rings[i];
-        if (r.life > 0) {
-          r.life -= dt;
-          if (r.life <= 0) {
-            r.mesh.visible = false;
-          } else {
-            const prog = 1 - r.life / r.maxLife;
-            const s = 0.5 + prog * r.maxScale;
-            r.mesh.scale.set(s, 1, s);
-            r.mat.opacity = (1 - prog) * 0.85;
-          }
-        }
-      }
-
-      if (this._bActive) {
-        let alive = 0;
-        for (let i = 0; i < this.maxBurst; i++) {
-          if (this._bLife[i] > 0) {
-            this._bLife[i] -= dt;
-            if (this._bLife[i] > 0) {
-              const i3 = i * 3;
-              this._bVel[i3 + 1] -= dt * 4.5;
-              this._bPos[i3] += this._bVel[i3] * dt;
-              this._bPos[i3 + 1] = Math.max(0.05, this._bPos[i3 + 1] + this._bVel[i3 + 1] * dt);
-              this._bPos[i3 + 2] += this._bVel[i3 + 2] * dt;
-              alive++;
-            } else {
-              this._bPos[i * 3 + 1] = -999;
-            }
-          }
-        }
-        this._bPosAttr.needsUpdate = true;
-        if (alive === 0) {
-          this._bActive = false;
-          this.burstPts.visible = false;
-        }
-      }
+      if (this.engine) this.engine.update(dt, elapsed, camera);
     }
   }
 

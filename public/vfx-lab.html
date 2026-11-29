@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>✨ 10,000 Atoms → 3,000 Master VFX Studio v4 — Đêm Làng Cáo</title>
+  <style>
+    :root {
+      --bg: #03060f;
+      --panel: rgba(9, 13, 28, 0.88);
+      --border: rgba(255, 184, 77, 0.34);
+      --gold: #ffb84d;
+      --cyan: #4df3d8;
+      --text: #eef3ff;
+      --muted: #93a3cc;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+    }
+    #labCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+
+    .topbar {
+      position: fixed; top: 8px; left: 12px; right: 12px; z-index: 25;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 12px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+    }
+    .brand { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; min-width: 0; }
+    .brand h1 { margin: 0; font-size: 13px; letter-spacing: 0.03em; color: var(--gold); white-space: nowrap; }
+    .brand small { display: block; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pill-btn {
+      padding: 5px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap;
+      color: var(--cyan); border: 1px solid rgba(77,243,216,0.38);
+      background: rgba(77,243,216,0.08); text-decoration: none; cursor: pointer;
+    }
+    .pill-btn.active { background: rgba(77,243,216,0.24); border-color: var(--cyan); }
+    .pill-btn.gold { color: var(--gold); border-color: rgba(255,184,77,0.45); background: rgba(255,184,77,0.12); }
+    .pill-btn:hover { background: rgba(77,243,216,0.2); }
+
+    .stats { display: flex; align-items: center; gap: 10px; font-size: 11px; }
+    .stats strong { color: var(--cyan); }
+    .q-group { display: flex; gap: 4px; }
+    .q-btn {
+      padding: 4px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.16);
+      color: var(--muted); cursor: pointer;
+    }
+    .q-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(77,243,216,0.14); }
+
+    .drawer {
+      position: fixed; top: 64px; left: 12px; bottom: 72px; width: 312px; z-index: 20;
+      display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .drawer.collapsed { transform: translateX(-340px); opacity: 0; pointer-events: none; }
+    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .mode-tab {
+      padding: 6px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;
+      border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
+      color: var(--muted); cursor: pointer; text-align: center;
+    }
+    .mode-tab.active { border-color: var(--gold); color: var(--gold); background: rgba(255,184,77,0.16); }
+
+    .search-row input {
+      width: 100%; padding: 6px 9px; border-radius: 6px; font-size: 11.5px;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+      color: var(--text); outline: none;
+    }
+    .cat-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .cat-btn {
+      padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+      color: var(--muted); cursor: pointer;
+    }
+    .cat-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(77,243,216,0.15); }
+    .list-count { font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; }
+
+    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .filter-select {
+      width: 100%; min-width: 0; padding: 5px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+      color: var(--text); outline: none; cursor: pointer;
+    }
+    .filter-select:focus { border-color: var(--cyan); }
+    .filter-select:disabled { opacity: 0.45; cursor: not-allowed; }
+    .filter-select option { background: #0b1022; color: var(--text); }
+
+    .vfx-list {
+      flex: 1; min-height: 0; position: relative;
+      overflow-y: auto; overflow-x: hidden; padding-right: 3px;
+    }
+    .vfx-spacer { position: relative; width: 100%; }
+    .vfx-viewport {
+      position: absolute; left: 0; right: 0; top: 0;
+      display: flex; flex-direction: column; gap: 4px;
+      will-change: transform;
+    }
+    .vfx-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 7px;
+      height: 40px; padding: 6px 8px; border-radius: 5px; text-align: left; width: 100%; flex-shrink: 0;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text); cursor: pointer;
+    }
+    .vfx-item:hover { border-color: rgba(255,184,77,0.55); background: rgba(255,184,77,0.08); }
+    .vfx-item.selected { border-color: var(--cyan); background: rgba(77,243,216,0.12); }
+    .vfx-id {
+      font-size: 10px; font-weight: 800; color: var(--gold);
+      min-width: 58px; width: 58px; flex-shrink: 0;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .vfx-meta { flex: 1; min-width: 0; }
+    .vfx-name { font-size: 11.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vfx-sub { font-size: 9.5px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .vfx-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    .hero-dock {
+      position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 25;
+      display: flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.65); max-width: 97vw;
+    }
+    .dock-btn {
+      padding: 6px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.05);
+      color: var(--text); cursor: pointer;
+    }
+    .dock-btn:hover { border-color: var(--gold); background: rgba(255,184,77,0.14); }
+    .dock-btn.primary { border-color: var(--gold); color: var(--gold); background: rgba(255,184,77,0.16); }
+    .dock-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(77,243,216,0.18); }
+
+    .now-playing {
+      position: fixed; top: 64px; right: 14px; z-index: 20; max-width: 370px;
+      padding: 10px 14px; border-radius: 9px;
+      background: var(--panel); border: 1px solid var(--border);
+    }
+    .np-tag { font-size: 10px; font-weight: 800; color: var(--cyan); letter-spacing: 0.08em; }
+    .np-title { margin: 2px 0; font-size: 15px; font-weight: 800; color: var(--gold); }
+    .np-desc { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .np-char {
+      display: inline-block; margin-bottom: 7px; padding: 3px 8px; border-radius: 5px;
+      font-size: 10.5px; font-weight: 700; color: #ffe7a3;
+      background: rgba(255,184,77,0.12); border: 1px solid rgba(255,184,77,0.35);
+    }
+    .np-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+    .atom-chip {
+      padding: 3px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700;
+      border: 1px solid rgba(77,243,216,0.35); background: rgba(77,243,216,0.1);
+      color: #dffbff; cursor: pointer;
+    }
+    .atom-chip:hover { border-color: var(--gold); color: var(--gold); background: rgba(255,184,77,0.16); }
+
+    @media (max-width: 768px) {
+      .topbar {
+        top: 6px; left: 8px; right: 8px; padding: 6px 8px;
+        flex-wrap: wrap; gap: 5px; max-width: calc(100vw - 16px); overflow-x: hidden;
+      }
+      .brand { flex-wrap: wrap; gap: 4px; width: 100%; }
+      .brand h1 { font-size: 11px; }
+      .brand small { display: none; }
+      .pill-btn { padding: 4px 6px; font-size: 10px; }
+      .stats { flex-wrap: wrap; gap: 5px; font-size: 9.5px; width: 100%; justify-content: space-between; }
+      .q-btn { padding: 2px 5px; font-size: 9.5px; }
+      .now-playing {
+        top: 98px; left: 8px; right: 8px; max-width: none; padding: 7px 10px;
+        max-height: 112px; overflow: hidden;
+      }
+      .np-title { font-size: 13px; }
+      .np-desc {
+        font-size: 10px; margin-bottom: 5px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .np-chips { max-height: 44px; overflow-y: auto; }
+      .drawer {
+        top: 216px; left: 8px; right: 8px; width: auto; bottom: 56px;
+        padding: 8px; gap: 5px;
+      }
+      .drawer.collapsed { transform: translateX(-110%); }
+      .cat-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+      .cat-btn { white-space: nowrap; flex-shrink: 0; }
+      .hero-dock {
+        left: 8px; right: 8px; bottom: 8px; transform: none;
+        width: calc(100vw - 16px); max-width: calc(100vw - 16px);
+        overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 6px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="labCanvas"></canvas>
+
+  <header class="topbar">
+    <div class="brand">
+      <a class="pill-btn" href="/">← Game</a>
+      <button class="pill-btn" id="btnToggleDrawer">☰ Bank</button>
+      <button class="pill-btn gold" id="btnRandomCombo">🎲 Combo 5</button>
+      <button class="pill-btn active" id="btnBloom">✨ Bloom</button>
+      <button class="pill-btn active" id="btnChar">🧍 Target ON</button>
+      <div>
+        <h1>✨ 10,000 ATOMS → 3,000 MASTER VFX v4</h1>
+        <small>10 Archetypes × 10 Variants × 20 Palettes × 5 Modifiers • Dark-Contrast HDR</small>
+      </div>
+    </div>
+    <div class="stats">
+      <span>Hạt: <strong id="stPts">0</strong></span>
+      <span>Prims: <strong id="stPrims">0</strong></span>
+      <span>FPS: <strong id="stFps">60</strong></span>
+      <span>Calls: <strong id="stCalls">0</strong></span>
+      <div class="q-group">
+        <button class="q-btn" data-q="low">Low</button>
+        <button class="q-btn active" data-q="medium">Med</button>
+        <button class="q-btn" data-q="high">High</button>
+      </div>
+    </div>
+  </header>
+
+  <aside class="drawer" id="catalogDrawer">
+    <div class="mode-switch">
+      <button class="mode-tab active" id="tabMaster">✨ 3,000 Master</button>
+      <button class="mode-tab" id="tabAtoms">🧬 10,000 Atoms</button>
+    </div>
+    <div class="search-row"><input type="text" id="inpSearch" placeholder="Tìm tên, key hoặc mã (#3000, #A10000)..." /></div>
+    <div class="cat-tabs" id="catTabs"></div>
+    <div class="filter-row">
+      <select class="filter-select" id="selPalette" aria-label="Palette filter"></select>
+      <select class="filter-select" id="selModifier" aria-label="Modifier filter"></select>
+    </div>
+    <div class="list-count" id="listCount"><span>3000 / 3000 Master VFX</span><span>Mỗi VFX = 4–8 Atoms</span></div>
+    <div class="vfx-list" id="vfxList">
+      <div class="vfx-spacer" id="vfxSpacer">
+        <div class="vfx-viewport" id="vfxViewport"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="now-playing">
+    <div class="np-tag" id="npTag">MASTER #0005 • FIRE (7 ATOMS)</div>
+    <div class="np-title" id="npTitle">Thiên Thạch Giáng Lâm</div>
+    <div class="np-desc" id="npDesc">Thiên thạch lao xuống đánh nứt địa chấn 20m, khói than đen & sóng nổ torus</div>
+    <div class="np-char" id="npCharState">🧍 Trạng thái: Sẵn Sàng (Idle)</div>
+    <div class="np-chips" id="npChips"></div>
+  </div>
+
+  <div class="hero-dock">
+    <button class="dock-btn primary" data-hero="5">☄️ #0005 Thiên Thạch</button>
+    <button class="dock-btn primary" data-hero="89">⚔️ #0089 Thiên Kiếm</button>
+    <button class="dock-btn primary" data-hero="41">🌑 #0041 Hố Đen</button>
+    <button class="dock-btn primary" data-hero="65">🌸 #0065 Hoa Sen</button>
+    <button class="dock-btn primary" data-hero="21">⚡ #0021 Thiên Lôi</button>
+    <button class="dock-btn primary" data-hero="94">🦊 #0094 Hồ Ly</button>
+    <button class="dock-btn primary" data-hero="13">❄️ #0013 Băng Thành</button>
+    <button class="dock-btn active" id="btnAutoShow">▶ Auto</button>
+    <button class="dock-btn" id="btnClear">🧹 Xóa</button>
+  </div>
+
+  <script src="./js/lib/three.min.js"></script>
+  <script src="./js/lib/meshopt_decoder.js"></script>
+  <script src="./js/lib/glb_loader.js"></script>
+  <script src="./js/bloom.js"></script>
+  <script src="./js/vfx1000_atoms.js"></script>
+  <script src="./js/vfx100.js"></script>
+  <script src="./js/vfx_character.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const THREE = window.THREE;
+      const canvas = document.getElementById("labCanvas");
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, powerPreference: "high-performance" });
+      renderer.setPixelRatio(1.0);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x03060f);
+      scene.fog = new THREE.FogExp2(0x050918, 0.011);
+
+      const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 200);
+      scene.add(new THREE.HemisphereLight(0x7aa4ff, 0x101428, 0.58));
+      const moon = new THREE.DirectionalLight(0xa3c6ff, 0.95);
+      moon.position.set(18, 30, 16);
+      scene.add(moon);
+
+      // Starry Night Sky Dome
+      const skyGeo = new THREE.SphereGeometry(120, 24, 16);
+      const skyMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader: `varying vec3 vPos; void main(){ vPos = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+          varying vec3 vPos;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+          void main() {
+            float up = clamp(vPos.y, 0.0, 1.0);
+            vec3 sky = mix(vec3(0.03, 0.05, 0.12), vec3(0.005, 0.01, 0.03), pow(max(0.0001, up), 0.55));
+            vec2 g = floor(vPos.xz / max(0.25, vPos.y + 0.25) * 45.0);
+            float st = step(0.992, h(g)) * smoothstep(0.08, 0.4, up);
+            sky += vec3(0.75, 0.85, 1.0) * st * 0.85;
+            gl_FragColor = vec4(sky, 1.0);
+          }
+        `,
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      // Wet-Cobblestone Floor Texture
+      function makeCobbleTextures() {
+        const cCol = document.createElement("canvas");
+        const cRough = document.createElement("canvas");
+        cCol.width = cRough.width = 512;
+        cCol.height = cRough.height = 512;
+        const g1 = cCol.getContext("2d");
+        const g2 = cRough.getContext("2d");
+        g1.fillStyle = "#0a0e18"; g1.fillRect(0, 0, 512, 512);
+        g2.fillStyle = "#555555"; g2.fillRect(0, 0, 512, 512);
+        const rows = 8, cols = 8, cw = 512 / cols, ch = 512 / rows;
+        for (let y = 0; y < rows; y++) {
+          const shift = (y % 2) * (cw * 0.5);
+          for (let x = -1; x <= cols; x++) {
+            const v = 16 + ((x * 31 + y * 17) & 15);
+            g1.fillStyle = `rgb(${v},${v + 5},${v + 16})`;
+            g1.fillRect(x * cw + shift + 2, y * ch + 2, cw - 4, ch - 4);
+            const rVal = ((x * 19 + y * 37) % 10 < 4) ? 48 : 115;
+            g2.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+            g2.fillRect(x * cw + shift + 2, y * ch + 2, cw - 4, ch - 4);
+          }
+        }
+        const texCol = new THREE.CanvasTexture(cCol);
+        const texRough = new THREE.CanvasTexture(cRough);
+        texCol.wrapS = texCol.wrapT = THREE.RepeatWrapping;
+        texRough.wrapS = texRough.wrapT = THREE.RepeatWrapping;
+        texCol.repeat.set(20, 20); texRough.repeat.set(20, 20);
+        return { texCol, texRough };
+      }
+
+      const { texCol, texRough } = makeCobbleTextures();
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 140),
+        new THREE.MeshStandardMaterial({ map: texCol, roughnessMap: texRough, roughness: 0.42, metalness: 0.35 })
+      );
+      floor.rotation.x = -Math.PI * 0.5;
+      scene.add(floor);
+
+      const ringGeo = new THREE.RingGeometry(13.3, 13.8, 64);
+      ringGeo.rotateX(-Math.PI * 0.5);
+      const ringMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x3b4f7a, transparent: true, opacity: 0.38 }));
+      ringMesh.position.y = 0.02;
+      scene.add(ringMesh);
+
+      // Load Night Village Scale References
+      let scaleKnightMixer = null;
+      (function loadScaleRefs() {
+        const loader = new window.GLTFLoader();
+        if (window.MeshoptDecoder && loader.setMeshoptDecoder) loader.setMeshoptDecoder(window.MeshoptDecoder);
+        const normPlace = (sceneObj, targetH) => {
+          const b = new THREE.Box3().setFromObject(sceneObj);
+          const sz = new THREE.Vector3(); b.getSize(sz);
+          sceneObj.scale.setScalar(targetH / Math.max(0.01, sz.y));
+          sceneObj.updateMatrixWorld(true);
+          const b2 = new THREE.Box3().setFromObject(sceneObj);
+          const c = new THREE.Vector3(); b2.getCenter(c);
+          sceneObj.position.set(-c.x, -b2.min.y, -c.z);
+          const g = new THREE.Group(); g.add(sceneObj);
+          return g;
+        };
+        loader.load("/assets/models/house.glb", (gltf) => {
+          const h1 = normPlace(gltf.scene, 6.4);
+          h1.position.set(-19, 0, -17); h1.rotation.y = 0.55; scene.add(h1);
+          const h2 = h1.clone(true);
+          h2.position.set(19, 0, -16); h2.rotation.y = -0.6; scene.add(h2);
+        });
+        loader.load("/assets/models/pine.glb", (gltf) => {
+          const base = normPlace(gltf.scene, 5.4);
+          for (const [x, z] of [[-22, -4], [-18, 12], [22, -3], [17, 13], [-8, -24], [9, -24]]) {
+            const p = base.clone(true); p.position.set(x, 0, z); p.rotation.y = x * 0.3; scene.add(p);
+          }
+        });
+        loader.load("/assets/models/hunter_knight.glb", (gltf) => {
+          const k = normPlace(gltf.scene, 1.65);
+          k.position.set(-6.5, 0, 5.5); k.rotation.y = Math.atan2(6.5, -5.5); scene.add(k);
+          if (gltf.animations && gltf.animations.length) {
+            scaleKnightMixer = new THREE.AnimationMixer(k);
+            const idle = gltf.animations.find((a) => a.name === "Idle") || gltf.animations[0];
+            scaleKnightMixer.clipAction(idle).play();
+          }
+        });
+      })();
+
+      const composer = new window.HDRBloomComposer(renderer, scene, camera, THREE);
+      let shakeMag = 0, shakeTime = 0;
+
+      const npCharEl = document.getElementById("npCharState");
+      const heroChar = new window.VFXCharacterController(scene, THREE, {
+        modelUrl: "/assets/models/vfx_hero.glb",
+        onStateChange: (st) => {
+          if (npCharEl) npCharEl.textContent = st.enabled ? st.label : "🧍 Nhân vật: Đã Ẩn";
+        },
+      });
+
+      const engine = new window.VFX100Engine(scene, THREE, {
+        onShake: (mag, dur) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur || 0.3); },
+        onChroma: (mag) => composer.pulseChroma(mag),
+      });
+      camera.position.set(10, 9.5, 19);
+      camera.lookAt(0, 3.2, 0);
+      engine.prewarm(renderer, camera);
+      if (composer.sceneRT) {
+        renderer.setRenderTarget(composer.sceneRT);
+        engine.prewarm(renderer, camera);
+        renderer.setRenderTarget(null);
+      }
+
+      const vfxScale = 1.15;
+      const ROW_HEIGHT = 40;
+      const ROW_GAP = 4;
+      const ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
+      const OVERSCAN = 6;
+
+      let bankMode = "master"; // "master" | "atoms"
+      let selectedCat = "all";
+      let selectedFamily = "all";
+      let selectedPalette = "all"; // "all" | 0..19
+      let selectedModifier = "all"; // "all" | 0..4
+      let searchTxt = "";
+      let selectedPreset = window.VFX_CATALOG[4];
+      let selectedAtom = null;
+      let autoShow = true;
+      let autoIdx = 0;
+      let autoTimer = 2.4;
+
+      function escHtml(str) {
+        return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      const MASTER_BY_ID = Object.create(null);
+      const MASTER_BY_KEY = Object.create(null);
+      const MASTER_INDEX = window.VFX_CATALOG.map((p) => {
+        MASTER_BY_ID[p.id] = p;
+        MASTER_BY_KEY[p.key] = p;
+        let palMask = 0;
+        let modMask = 0;
+        const palNames = [];
+        for (let i = 0; i < p.atoms.length; i++) {
+          const a = window.VFX_ATOM_BY_ID[p.atoms[i]];
+          if (a) {
+            palMask |= (1 << a.paletteIdx);
+            modMask |= (1 << a.modifierIdx);
+            palNames.push(a.palette, a.paletteLabel);
+          }
+        }
+        const code = "#" + String(p.id).padStart(4, "0");
+        const hex = "#" + p.cA.toString(16).padStart(6, "0");
+        const hay = `${p.id} ${code} ${p.key} ${p.name} ${p.cat} ${p.desc} ${palNames.join(" ")}`.toLowerCase();
+        return { item: p, id: p.id, code, hex, palMask, modMask, hay };
+      });
+
+      const ATOM_INDEX = window.VFX_ATOMS_10000.map((a) => ({
+        item: a,
+        id: a.id,
+        code: a.code,
+        hex: "#" + a.cMid.toString(16).padStart(6, "0"),
+        hay: `${a.id} ${a.code} ${a.key} ${a.name} ${a.family} ${a.familyLabel} ${a.palette} ${a.paletteLabel} ${a.modifier} ${a.modifierLabel}`.toLowerCase(),
+      }));
+
+      let filteredEntries = [];
+      let lastStartIdx = -1;
+      let lastEndIdx = -1;
+      let cachedViewH = 0;
+      let lastTabMode = "";
+
+      const drawer = document.getElementById("catalogDrawer");
+      const catTabs = document.getElementById("catTabs");
+      const selPalette = document.getElementById("selPalette");
+      const selModifier = document.getElementById("selModifier");
+      const listEl = document.getElementById("vfxList");
+      const spacerEl = document.getElementById("vfxSpacer");
+      const viewportEl = document.getElementById("vfxViewport");
+      const listCount = document.getElementById("listCount");
+      const npTag = document.getElementById("npTag");
+      const npTitle = document.getElementById("npTitle");
+      const npDesc = document.getElementById("npDesc");
+      const npChips = document.getElementById("npChips");
+
+      selPalette.innerHTML =
+        `<option value="all">🎨 Màu: Tất cả (${window.VFX_PALETTES.length})</option>` +
+        window.VFX_PALETTES.map((p) => `<option value="${p.idx}">${p.idx + 1}. ${escHtml(p.label)}</option>`).join("");
+      selModifier.innerHTML =
+        `<option value="all">⚡ Biến thể: Tất cả (${window.VFX_ATOM_MODIFIERS.length})</option>` +
+        window.VFX_ATOM_MODIFIERS.map((m) => `<option value="${m.idx}">${escHtml(m.label)} (${escHtml(m.short)})</option>`).join("");
+
+      function toggleDrawer() {
+        const collapsed = drawer.classList.toggle("collapsed");
+        if (!collapsed) {
+          cachedViewH = listEl.clientHeight || cachedViewH;
+          renderWindow(true);
+        }
+      }
+      document.getElementById("btnToggleDrawer").onclick = toggleDrawer;
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Escape") {
+          if (!drawer.classList.contains("collapsed")) {
+            e.preventDefault();
+            toggleDrawer();
+          }
+          return;
+        }
+        if (e.code === "Tab") {
+          const t = e.target;
+          const inControl = t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.tagName === "BUTTON" || t.tagName === "A");
+          if (!inControl) {
+            e.preventDefault();
+            toggleDrawer();
+          }
+        }
+      });
+
+      const btnBloom = document.getElementById("btnBloom");
+      btnBloom.onclick = () => {
+        composer.setEnabled(!composer.enabled);
+        btnBloom.classList.toggle("active", composer.enabled);
+        btnBloom.textContent = composer.enabled ? "✨ Bloom ON" : "Bloom OFF";
+      };
+
+      function renderTabs() {
+        if (lastTabMode !== bankMode) {
+          lastTabMode = bankMode;
+          if (bankMode === "master") {
+            const allCats = [{ id: "all", label: "Tất cả (3,000)" }, ...window.VFX_CATEGORIES];
+            catTabs.innerHTML = allCats.map((c) => `<button class="cat-btn${selectedCat === c.id ? " active" : ""}" data-cat="${c.id}">${escHtml(c.label)}</button>`).join("");
+          } else {
+            const allFams = [{ id: "all", short: "Tất cả (10,000)" }, ...window.VFX_ATOM_FAMILIES];
+            catTabs.innerHTML = allFams.map((f) => `<button class="cat-btn${selectedFamily === f.id ? " active" : ""}" data-fam="${f.id}">${escHtml(f.short)}</button>`).join("");
+          }
+          cachedViewH = listEl.clientHeight || cachedViewH;
+        } else {
+          const btns = catTabs.children;
+          const activeKey = bankMode === "master" ? selectedCat : selectedFamily;
+          for (let i = 0; i < btns.length; i++) {
+            const key = bankMode === "master" ? btns[i].dataset.cat : btns[i].dataset.fam;
+            btns[i].classList.toggle("active", key === activeKey);
+          }
+        }
+        selModifier.disabled = (bankMode === "master");
+        selModifier.title = bankMode === "master"
+          ? "Bộ lọc Biến thể áp dụng cho chế độ 10,000 Atoms"
+          : "Lọc theo Biến thể (Modifier)";
+        selPalette.value = String(selectedPalette);
+        selModifier.value = String(selectedModifier);
+      }
+
+      function renderAtomChips(atomIds) {
+        if (!atomIds || !atomIds.length) { npChips.innerHTML = ""; return; }
+        npChips.innerHTML = atomIds.map((aid) => {
+          const a = window.VFX_ATOM_BY_ID[aid];
+          if (!a) return "";
+          return `<button class="atom-chip" data-chip-atom="${aid}" title="${escHtml(a.name)}">${a.code} ${escHtml(a.shortName)}</button>`;
+        }).join("");
+      }
+
+      function syncVisibleSelection(isAtomMode, activeId) {
+        const rows = viewportEl.children;
+        for (let i = 0; i < rows.length; i++) {
+          const row = rows[i];
+          const rowId = isAtomMode ? Number(row.dataset.atomId) : Number(row.dataset.id);
+          row.classList.toggle("selected", rowId === activeId);
+        }
+      }
+
+      function ensureSelectedVisible(isAtomMode, activeId) {
+        let idx = -1;
+        for (let i = 0; i < filteredEntries.length; i++) {
+          if (filteredEntries[i].id === activeId) { idx = i; break; }
+        }
+        if (idx === -1) return;
+        const itemTop = idx * ROW_STRIDE;
+        const itemBot = itemTop + ROW_HEIGHT;
+        const viewH = listEl.clientHeight || 360;
+        if (itemTop < listEl.scrollTop || itemBot > listEl.scrollTop + viewH) {
+          listEl.scrollTop = Math.max(0, itemTop - Math.floor((viewH - ROW_HEIGHT) * 0.5));
+          renderWindow(true);
+        } else {
+          syncVisibleSelection(isAtomMode, activeId);
+        }
+      }
+
+      function updateNowPlayingMaster(p) {
+        selectedPreset = p; selectedAtom = null;
+        npTag.textContent = `MASTER #${String(p.id).padStart(4, "0")} • ${p.cat.toUpperCase()} (${p.atoms.length} ATOMS)`;
+        npTitle.textContent = p.name;
+        npDesc.textContent = p.desc;
+        renderAtomChips(p.atoms);
+        if (bankMode === "master") syncVisibleSelection(false, p.id);
+      }
+
+      function updateNowPlayingAtom(a) {
+        selectedAtom = a;
+        npTag.textContent = `ATOM ${a.code} • ${a.family.toUpperCase()} / ${a.palette.toUpperCase()} / ${a.modifier.toUpperCase()}`;
+        npTitle.textContent = a.shortName;
+        npDesc.textContent = `${a.familyLabel} — Bảng màu: ${a.paletteLabel} • Biến thể: ${a.modifierLabel} (${a.key})`;
+        renderAtomChips([a.id]);
+        if (bankMode === "atoms") syncVisibleSelection(true, a.id);
+      }
+
+      function triggerPreset(p, x = 0, y = 0.05, z = 0) {
+        updateNowPlayingMaster(p);
+        engine.play(p.id, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+        heroChar.reactToPreset(p, x, y, z);
+      }
+
+      function triggerAtom(idOrKey, x = 0, y = 0.05, z = 0) {
+        const a = engine.playAtom(idOrKey, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+        if (a) {
+          updateNowPlayingAtom(a);
+          heroChar.reactToAtom(a, x, y, z);
+        }
+        return a;
+      }
+
+      function triggerCombo(x = 0, y = 0.05, z = 0) {
+        const pickedFams = [0, 1, 2, 4, 8, 9].sort(() => Math.random() - 0.5).slice(0, 5);
+        const palCount = window.VFX_PALETTES ? window.VFX_PALETTES.length : 20;
+        const modCount = window.VFX_ATOM_MODIFIERS ? window.VFX_ATOM_MODIFIERS.length : 5;
+        const pal = Math.floor(Math.random() * palCount);
+        const ids = pickedFams.map((f) =>
+          window.vfxAtomId(f, Math.floor(Math.random() * 10), pal, Math.floor(Math.random() * modCount))
+        );
+        engine.playCombo(ids, x, y, z, { yaw: camYaw + Math.PI, scale: vfxScale });
+        heroChar.reactToCombo(ids, x, y, z);
+        const palMeta = window.VFX_PALETTES[pal];
+        npTag.textContent = `RANDOM COMBO • PALETTE: ${palMeta.label.toUpperCase()}`;
+        npTitle.textContent = `Combo Ngẫu Nhiên 5 Atoms`;
+        npDesc.textContent = `Tổ hợp tự động 5 Archetype khác nhau đồng bộ bảng màu ${palMeta.label}`;
+        renderAtomChips(ids);
+      }
+
+      function computeFilteredEntries() {
+        const q = searchTxt.trim().toLowerCase();
+        const out = [];
+        if (bankMode === "master") {
+          const hasPal = selectedPalette !== "all";
+          const palBit = hasPal ? (1 << selectedPalette) : 0;
+          const filterCat = selectedCat !== "all";
+          for (let i = 0; i < MASTER_INDEX.length; i++) {
+            const e = MASTER_INDEX[i];
+            if (filterCat && e.item.cat !== selectedCat) continue;
+            if (hasPal && (e.palMask & palBit) === 0) continue;
+            if (q && e.hay.indexOf(q) === -1) continue;
+            out.push(e);
+          }
+          listCount.innerHTML = `<span>${out.length} / ${window.VFX_CATALOG.length} Master VFX</span><span>Mỗi VFX = 4–8 Atoms</span>`;
+        } else {
+          const filterFam = selectedFamily !== "all";
+          const filterPal = selectedPalette !== "all";
+          const filterMod = selectedModifier !== "all";
+          for (let i = 0; i < ATOM_INDEX.length; i++) {
+            const e = ATOM_INDEX[i];
+            const a = e.item;
+            if (filterFam && a.family !== selectedFamily) continue;
+            if (filterPal && a.paletteIdx !== selectedPalette) continue;
+            if (filterMod && a.modifierIdx !== selectedModifier) continue;
+            if (q && e.hay.indexOf(q) === -1) continue;
+            out.push(e);
+          }
+          listCount.innerHTML = `<span>${out.length} / ${window.VFX_ATOMS_10000.length} Atoms</span><span>Ảo hóa 60 FPS</span>`;
+        }
+        filteredEntries = out;
+        spacerEl.style.height = (out.length ? out.length * ROW_STRIDE - ROW_GAP : 0) + "px";
+      }
+
+      function renderWindow(force = false, knownScrollTop) {
+        const total = filteredEntries.length;
+        if (total === 0) {
+          if (force || lastStartIdx !== 0 || lastEndIdx !== 0) {
+            viewportEl.style.transform = "translateY(0px)";
+            viewportEl.innerHTML = "";
+            lastStartIdx = 0;
+            lastEndIdx = 0;
+          }
+          return;
+        }
+        const viewH = cachedViewH || (cachedViewH = listEl.clientHeight || 360);
+        const scrollTop = knownScrollTop !== undefined ? knownScrollTop : listEl.scrollTop;
+        const startIdx = Math.max(0, Math.floor(scrollTop / ROW_STRIDE) - OVERSCAN);
+        const rawEnd = Math.min(total, Math.floor((scrollTop + viewH) / ROW_STRIDE) + 1 + OVERSCAN);
+        const endIdx = Math.min(rawEnd, startIdx + 100);
+        if (!force && startIdx === lastStartIdx && endIdx === lastEndIdx) return;
+        lastStartIdx = startIdx;
+        lastEndIdx = endIdx;
+        viewportEl.style.transform = `translateY(${startIdx * ROW_STRIDE}px)`;
+
+        const parts = new Array(endIdx - startIdx);
+        if (bankMode === "master") {
+          const selId = selectedPreset ? selectedPreset.id : -1;
+          for (let i = startIdx; i < endIdx; i++) {
+            const e = filteredEntries[i];
+            const p = e.item;
+            parts[i - startIdx] =
+              `<button class="vfx-item${selId === e.id ? " selected" : ""}" data-id="${e.id}">` +
+              `<span class="vfx-id">${e.code}</span>` +
+              `<div class="vfx-meta"><div class="vfx-name">${escHtml(p.name)}</div><div class="vfx-sub">${escHtml(p.cat)} • ${p.atoms.length} atoms</div></div>` +
+              `<span class="vfx-swatch" style="background:${e.hex}"></span></button>`;
+          }
+        } else {
+          const selId = selectedAtom ? selectedAtom.id : -1;
+          for (let i = startIdx; i < endIdx; i++) {
+            const e = filteredEntries[i];
+            const a = e.item;
+            parts[i - startIdx] =
+              `<button class="vfx-item${selId === e.id ? " selected" : ""}" data-atom-id="${e.id}">` +
+              `<span class="vfx-id">${e.code}</span>` +
+              `<div class="vfx-meta"><div class="vfx-name">${escHtml(a.shortName)}</div><div class="vfx-sub">${escHtml(a.family)} • ${escHtml(a.paletteLabel)} • ${escHtml(a.modifierLabel)}</div></div>` +
+              `<span class="vfx-swatch" style="background:${e.hex}"></span></button>`;
+          }
+        }
+        viewportEl.innerHTML = parts.join("");
+      }
+
+      function applyFiltersAndRender(resetScroll = true) {
+        if (resetScroll && listEl.scrollTop !== 0) listEl.scrollTop = 0;
+        computeFilteredEntries();
+        renderWindow(true, resetScroll ? 0 : undefined);
+      }
+
+      listEl.addEventListener("scroll", () => renderWindow(false), { passive: true });
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(() => {
+          cachedViewH = listEl.clientHeight || cachedViewH;
+          renderWindow(false);
+        }).observe(listEl);
+      }
+
+      document.getElementById("tabMaster").onclick = () => {
+        bankMode = "master";
+        document.getElementById("tabMaster").classList.add("active");
+        document.getElementById("tabAtoms").classList.remove("active");
+        renderTabs(); applyFiltersAndRender(true);
+      };
+      document.getElementById("tabAtoms").onclick = () => {
+        bankMode = "atoms";
+        document.getElementById("tabAtoms").classList.add("active");
+        document.getElementById("tabMaster").classList.remove("active");
+        renderTabs(); applyFiltersAndRender(true);
+      };
+
+      document.getElementById("btnRandomCombo").onclick = () => {
+        autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+        triggerCombo(0, 0.05, 0);
+      };
+
+      catTabs.addEventListener("click", (e) => {
+        const bCat = e.target.closest("[data-cat]");
+        if (bCat) { selectedCat = bCat.dataset.cat; renderTabs(); applyFiltersAndRender(true); return; }
+        const bFam = e.target.closest("[data-fam]");
+        if (bFam) { selectedFamily = bFam.dataset.fam; renderTabs(); applyFiltersAndRender(true); }
+      });
+
+      selPalette.addEventListener("change", (e) => {
+        selectedPalette = e.target.value === "all" ? "all" : Number(e.target.value);
+        applyFiltersAndRender(true);
+      });
+      selModifier.addEventListener("change", (e) => {
+        selectedModifier = e.target.value === "all" ? "all" : Number(e.target.value);
+        applyFiltersAndRender(true);
+      });
+
+      listEl.addEventListener("click", (e) => {
+        const item = e.target.closest(".vfx-item");
+        if (!item) return;
+        autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+        if (item.dataset.id) {
+          const p = MASTER_BY_ID[Number(item.dataset.id)];
+          if (p) triggerPreset(p, 0, 0.05, 0);
+        } else if (item.dataset.atomId) {
+          triggerAtom(Number(item.dataset.atomId), 0, 0.05, 0);
+        }
+      });
+
+      npChips.addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-chip-atom]");
+        if (!chip) return;
+        autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+        const a = triggerAtom(Number(chip.dataset.chipAtom), 0, 0.05, 0);
+        if (a && bankMode === "atoms") ensureSelectedVisible(true, a.id);
+      });
+
+      document.getElementById("inpSearch").addEventListener("input", (e) => {
+        searchTxt = e.target.value;
+        applyFiltersAndRender(true);
+      });
+
+      document.querySelectorAll("[data-hero]").forEach((b) => {
+        b.onclick = () => {
+          autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
+          const p = MASTER_BY_ID[Number(b.dataset.hero)];
+          if (p) triggerPreset(p, 0, 0.05, 0);
+        };
+      });
+
+      const btnChar = document.getElementById("btnChar");
+      btnChar.onclick = () => {
+        heroChar.setEnabled(!heroChar.enabled);
+        btnChar.classList.toggle("active", heroChar.enabled);
+        btnChar.textContent = heroChar.enabled ? "🧍 Target ON" : "🧍 Target OFF";
+      };
+
+      const btnAuto = document.getElementById("btnAutoShow");
+      btnAuto.onclick = () => { autoShow = !autoShow; btnAuto.classList.toggle("active", autoShow); };
+      document.getElementById("btnClear").onclick = () => { engine.clear(); heroChar.reset(); };
+      function applyQuality(q) {
+        engine.setQuality(q);
+        const rawPr = window.devicePixelRatio || 1;
+        const dpr = q === "low" ? 0.75 : q === "medium" ? 1.0 : Math.min(rawPr, 1.5);
+        renderer.setPixelRatio(dpr);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        document.querySelectorAll("[data-q]").forEach((x) => x.classList.toggle("active", x.dataset.q === q));
+      }
+      document.querySelectorAll("[data-q]").forEach((b) => {
+        b.onclick = () => applyQuality(b.dataset.q);
+      });
+
+      let camYaw = 0.48, camPitch = 0.34, camDist = 22.5, dragging = false, lastX = 0, lastY = 0;
+      const raycaster = new THREE.Raycaster(), pointerNdc = new THREE.Vector2();
+      canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button === 2 || e.shiftKey) { dragging = true; lastX = e.clientX; lastY = e.clientY; }
+        else if (e.button === 0) {
+          pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+          pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObject(floor);
+          const pt = hits.length ? hits[0].point : new THREE.Vector3(0, 0.05, 0);
+          if (bankMode === "atoms" && selectedAtom) triggerAtom(selectedAtom.id, pt.x, 0.05, pt.z);
+          else triggerPreset(selectedPreset, pt.x, 0.05, pt.z);
+        }
+      });
+      window.addEventListener("pointerup", () => { dragging = false; });
+      window.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        camYaw -= (e.clientX - lastX) * 0.006;
+        camPitch = Math.max(0.12, Math.min(1.15, camPitch + (e.clientY - lastY) * 0.005));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      canvas.addEventListener("wheel", (e) => { e.preventDefault(); camDist = Math.max(8, Math.min(46, camDist + e.deltaY * 0.012)); }, { passive: false });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        cachedViewH = listEl.clientHeight || cachedViewH;
+        renderWindow(false);
+      });
+
+      window.__VFX100_LAB = {
+        engine,
+        composer,
+        character: heroChar,
+        catalog: window.VFX_CATALOG,
+        atoms: window.VFX_ATOMS_10000,
+        atoms1000: window.VFX_ATOMS_1000,
+        families: window.VFX_ATOM_FAMILIES,
+        categories: window.VFX_CATEGORIES,
+        palettes: window.VFX_PALETTES,
+        modifiers: window.VFX_ATOM_MODIFIERS,
+        triggerHero: (idOrKey, clearFirst = true, collapse = true) => {
+          autoShow = false; btnAuto.classList.remove("active");
+          if (collapse) drawer.classList.add("collapsed");
+          if (clearFirst) engine.clear();
+          let p = typeof idOrKey === "number" ? MASTER_BY_ID[idOrKey] : MASTER_BY_KEY[idOrKey];
+          if (!p && typeof idOrKey === "string") {
+            const m = idOrKey.trim().match(/^#?0*(\d+)$/);
+            if (m) p = MASTER_BY_ID[Number(m[1])];
+          }
+          if (p) {
+            triggerPreset(p, 0, 0.05, 0);
+            if (!collapse && bankMode === "master") ensureSelectedVisible(false, p.id);
+          }
+          return p;
+        },
+        triggerAtom: (idOrKey, clearFirst = true) => {
+          autoShow = false; btnAuto.classList.remove("active");
+          if (clearFirst) engine.clear();
+          const a = triggerAtom(idOrKey, 0, 0.05, 0);
+          if (a && bankMode === "atoms") ensureSelectedVisible(true, a.id);
+          return a;
+        },
+        triggerCombo: (clearFirst = true) => {
+          autoShow = false; btnAuto.classList.remove("active");
+          if (clearFirst) engine.clear();
+          triggerCombo(0, 0.05, 0);
+        },
+        openAtomBank: (famId = "all") => {
+          bankMode = "atoms"; selectedFamily = famId;
+          drawer.classList.remove("collapsed");
+          document.getElementById("tabAtoms").classList.add("active");
+          document.getElementById("tabMaster").classList.remove("active");
+          renderTabs(); applyFiltersAndRender(true);
+        },
+        setFilter(optsOrMode, catOrFam, pal, mod, search) {
+          const isObj = optsOrMode && typeof optsOrMode === "object";
+          const targetMode = !isObj && (optsOrMode === "master" || optsOrMode === "atoms") ? optsOrMode : bankMode;
+          const opts = isObj
+            ? optsOrMode
+            : arguments.length > 0
+              ? {
+                  mode: optsOrMode,
+                  cat: targetMode === "master" ? catOrFam : undefined,
+                  fam: targetMode === "atoms" ? catOrFam : undefined,
+                  palette: pal,
+                  modifier: mod,
+                  search,
+                }
+              : {};
+          if (opts.mode === "master" || opts.mode === "atoms") {
+            bankMode = opts.mode;
+            document.getElementById("tabMaster").classList.toggle("active", bankMode === "master");
+            document.getElementById("tabAtoms").classList.toggle("active", bankMode === "atoms");
+          }
+          if (opts.cat !== undefined || opts.category !== undefined) {
+            const cv = opts.cat !== undefined ? opts.cat : opts.category;
+            selectedCat = (cv === null || cv === "") ? "all" : String(cv);
+          }
+          if (opts.fam !== undefined || opts.family !== undefined) {
+            const fv = opts.fam !== undefined ? opts.fam : opts.family;
+            selectedFamily = (fv === null || fv === "") ? "all" : String(fv);
+          }
+          if (opts.pal !== undefined || opts.palette !== undefined) {
+            const pv = opts.pal ?? opts.palette;
+            if (pv === "all" || pv === "" || pv === null) selectedPalette = "all";
+            else if (typeof pv === "number") {
+              selectedPalette = (Number.isInteger(pv) && pv >= 0 && pv < window.VFX_PALETTES.length) ? pv : "all";
+            } else {
+              const found = window.VFX_PALETTES.find((x) => x.key === pv || String(x.idx) === String(pv));
+              selectedPalette = found ? found.idx : "all";
+            }
+          }
+          if (opts.mod !== undefined || opts.modifier !== undefined) {
+            const mv = opts.mod ?? opts.modifier;
+            if (mv === "all" || mv === "" || mv === null) selectedModifier = "all";
+            else if (typeof mv === "number") {
+              selectedModifier = (Number.isInteger(mv) && mv >= 0 && mv < window.VFX_ATOM_MODIFIERS.length) ? mv : "all";
+            } else {
+              const found = window.VFX_ATOM_MODIFIERS.find((x) => x.key === mv || String(x.idx) === String(mv));
+              selectedModifier = found ? found.idx : "all";
+            }
+          }
+          if (opts.q !== undefined || opts.search !== undefined) {
+            const qv = opts.q !== undefined ? opts.q : opts.search;
+            searchTxt = qv === null ? "" : String(qv);
+            document.getElementById("inpSearch").value = searchTxt;
+          }
+          renderTabs();
+          applyFiltersAndRender(true);
+          return { mode: bankMode, total: filteredEntries.length, rendered: viewportEl.children.length };
+        },
+        getFilteredCount: () => filteredEntries.length,
+        getRenderedRowCount: () => viewportEl.children.length,
+        setScrollTop: (y) => {
+          listEl.scrollTop = Math.max(0, Number(y) || 0);
+          renderWindow(false);
+          return listEl.scrollTop;
+        },
+      };
+
+      renderTabs();
+      applyFiltersAndRender(true);
+      triggerPreset(window.VFX_CATALOG[4], 0, 0.05, 0);
+
+      let prev = performance.now(), elapsed = 0, fpsN = 0, fpsT = 0;
+      function tick(now) {
+        requestAnimationFrame(tick);
+        if (document.hidden) { prev = now; return; }
+        const rawDt = (now - prev) * 0.001;
+        const dt = Math.min(0.05, rawDt);
+        prev = now; elapsed += dt;
+
+        if (scaleKnightMixer) scaleKnightMixer.update(dt);
+        heroChar.update(dt, elapsed);
+        if (autoShow) {
+          autoTimer -= dt;
+          if (autoTimer <= 0) {
+            autoTimer = 2.5;
+            const p = window.VFX_CATALOG[autoIdx % window.VFX_CATALOG.length];
+            autoIdx++;
+            triggerPreset(p, 0, 0.05, 0);
+          }
+        }
+
+        const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+        let sx = 0, sy = 0;
+        if (shakeTime > 0) {
+          shakeTime -= dt;
+          sx = (Math.random() - 0.5) * shakeMag * 0.65;
+          sy = (Math.random() - 0.5) * shakeMag * 0.65;
+          shakeMag *= Math.pow(0.2, dt * 4);
+        }
+
+        camera.position.set(Math.sin(camYaw) * camDist * cp + sx, 2.1 + sp * camDist + sy, Math.cos(camYaw) * camDist * cp);
+        camera.lookAt(sx * 0.4, 3.2 + sy * 0.4, 0);
+
+        engine.update(dt, elapsed, camera);
+        composer.render(dt);
+
+        fpsN++; fpsT += dt;
+        if (fpsT >= 0.3) {
+          const st = engine.getStats();
+          const fps = Math.round(fpsN / fpsT);
+          const ms = Math.round((fpsT / Math.max(1, fpsN)) * 1000);
+          document.getElementById("stFps").textContent = `${fps} (${ms}ms)`;
+          document.getElementById("stCalls").textContent = String(composer.sceneCalls || renderer.info.render.calls);
+          document.getElementById("stPts").textContent = String(st.activeParticles);
+          document.getElementById("stPrims").textContent = String(st.activePrimitives);
+          fpsN = 0; fpsT = 0;
+        }
+      }
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

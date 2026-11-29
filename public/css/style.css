@@ -59,8 +59,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: radial-gradient(circle at 50% 25%, rgba(28, 42, 78, 0.42), rgba(4, 7, 15, 0.84));
-  backdrop-filter: blur(7px);
+  background: radial-gradient(circle at 50% 25%, rgba(16, 26, 52, 0.72), rgba(4, 7, 15, 0.92));
   z-index: 40;
 }
 
@@ -80,9 +79,8 @@ html, body {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  background: var(--glass);
+  background: rgba(9, 14, 30, 0.94);
   border: 1px solid var(--border-gold);
-  backdrop-filter: blur(14px);
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
 }
 
@@ -163,9 +161,8 @@ html, body {
 }
 
 .talisman-panel {
-  background: var(--glass);
+  background: rgba(9, 14, 30, 0.94);
   border: 1px solid var(--border-gold);
-  backdrop-filter: blur(14px);
   padding: 16px 18px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
