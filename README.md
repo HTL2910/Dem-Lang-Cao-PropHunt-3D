@@ -6,8 +6,8 @@ Game trốn tìm 3D trực tuyến (**Prop Hunt / Hide & Hunt**) lấy bối c�
 
 ## Ảnh Thực Tế Đội Chơi Cùng Nhau & Cross-Play
 
-### 1. Sảnh chờ đủ 6 người chơi WebSocket thật (Phòng `7DTN`)
-`Bác Ba Phi` (Host), `Cáo Lửa`, `Mèo Mướp`, `Thùng Rượu`, `Nấm Lùn`, `Đe Sắt` cùng vào phòng với `14/14` model GLB tối ưu nạp sẵn (`✓ Sẵn sàng (14 GLBs)`).
+### 1. Sảnh chờ đủ 6 người chơi WebSocket thật (Giao diện mới Google Stitch `Đêm Làng Cáo HUD`)
+`Bác Ba Phi` (Host), `Cáo Lửa`, `Mèo Mướp`, `Thùng Rượu`, `Nấm Lùn`, `Đe Sắt` cùng vào phòng với `14/14` model GLB tối ưu nạp sẵn (`✓ Sẵn sàng (14 GLBs)`), hiển thị trên giao diện kính tối viền vàng lồng đèn thiết kế qua Google Stitch (`design/stitch/`).
 
 ![Sảnh chờ 6 người chơi Đêm Làng Cáo](docs/evidence/web_lobby_6players.png)
 

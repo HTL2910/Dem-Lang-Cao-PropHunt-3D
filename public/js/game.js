@@ -404,13 +404,27 @@
 
   function updatePersonalHUD(p) {
     const roleEl = document.getElementById("hudRole");
+    const roleCard = document.getElementById("roleCardBox");
     roleEl.textContent = p.r === "hunter" ? "⚔️ THỢ SĂN" : p.r === "spectator" ? "👻 KHÁN GIẢ" : "🎭 PHE TRỐN";
-    roleEl.style.color = p.r === "hunter" ? "#ff6e8a" : p.r === "spectator" ? "#93a4ca" : "#52f7de";
+    roleEl.style.color = p.r === "hunter" ? "#ff5e7e" : p.r === "spectator" ? "#93a4ca" : "#4df3d8";
+    if (roleCard) roleCard.classList.toggle("role-hunter", p.r === "hunter");
 
     const pct = Math.max(0, Math.min(100, (p.hp / Math.max(1, p.mhp)) * 100));
     document.getElementById("hpFill").style.width = pct + "%";
     document.getElementById("hudHpTxt").textContent = `${p.hp} / ${p.mhp}`;
     document.getElementById("hudScore").textContent = String(p.sc);
+
+    const subEl = document.getElementById("hudSubStatus");
+    if (subEl) {
+      if (p.r === "hunter") {
+        subEl.textContent = localState.phase === "HIDING" ? "Đang chờ hết 18s ẩn thân..." : "Cầm đèn lồng • Chém hụt -8 HP";
+      } else if (p.r === "spectator") {
+        subEl.textContent = "Chế độ Khán Giả • WASD bay tự do";
+      } else {
+        const dLabel = (MapData.DISGUISE_MAP[p.d] && MapData.DISGUISE_MAP[p.d].label) || p.d;
+        subEl.textContent = `Vật thể: ${dLabel}${p.lk ? " • Đã Khóa Góc" : ""}`;
+      }
+    }
 
     const dBar = document.getElementById("disguiseBar");
     const sBar = document.getElementById("skillBar");
@@ -480,9 +494,24 @@
   }
 
   function buildDisguiseBar() {
+    const icons = {
+      barrel: "🛢️",
+      chest: "🧰",
+      table: "🪵",
+      chair: "🪑",
+      anvil: "⚒️",
+      fox: "🦊",
+      cat: "🐱",
+      mushroom: "🍄",
+    };
     const dBar = document.getElementById("disguiseBar");
     dBar.innerHTML = MapData.DISGUISE_TYPES.map(
-      (d, idx) => `<button class="btn sm" data-morph="${d.id}">[${idx + 1}] ${d.label}</button>`
+      (d, idx) =>
+        `<button class="prop-slot" data-morph="${d.id}">` +
+        `<span class="ps-key">[${idx + 1}]</span>` +
+        `<span class="ps-icon">${icons[d.id] || "📦"}</span>` +
+        `<span class="ps-name">${d.label}</span>` +
+        `</button>`
     ).join("");
     dBar.addEventListener("click", (e) => {
       const b = e.target.closest("[data-morph]");
@@ -498,7 +527,13 @@
     document.getElementById("hudCode").textContent = info.code;
     const list = document.getElementById("rosterList");
     list.innerHTML = info.players
-      .map((p) => `<div class="roster-chip">${p.id === info.hostId ? "👑 " : ""}${p.name}</div>`)
+      .map(
+        (p) =>
+          `<div class="roster-chip">` +
+          `<span>${p.id === info.hostId ? "👑 " : ""}${p.name}</span>` +
+          `<span class="rc-ready">✓ Sẵn Sàng</span>` +
+          `</div>`
+      )
       .join("");
   }
 
@@ -558,6 +593,49 @@
     if (params.get("room")) {
       document.getElementById("inpRoomCode").value = params.get("room").toUpperCase();
     }
+
+    // Sync Stitch visual cards/pills with hidden <select> controls bidirectionally
+    const selRole = document.getElementById("selPrefRole");
+    const syncRoleUI = () => {
+      document.querySelectorAll("[data-rolecard]").forEach((c) => {
+        c.classList.toggle("active", c.dataset.rolecard === selRole.value);
+      });
+    };
+    document.getElementById("roleCards")?.addEventListener("click", (e) => {
+      const c = e.target.closest("[data-rolecard]");
+      if (!c) return;
+      selRole.value = c.dataset.rolecard;
+      syncRoleUI();
+    });
+    selRole.addEventListener("change", syncRoleUI);
+
+    const selSlots = document.getElementById("selSlots");
+    const syncSlotsUI = () => {
+      document.querySelectorAll("[data-slot]").forEach((b) => {
+        b.classList.toggle("active", b.dataset.slot === selSlots.value);
+      });
+    };
+    document.getElementById("slotPills")?.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-slot]");
+      if (!b) return;
+      selSlots.value = b.dataset.slot;
+      syncSlotsUI();
+    });
+    selSlots.addEventListener("change", syncSlotsUI);
+
+    const selBots = document.getElementById("selBots");
+    const btnBots = document.getElementById("btnBotToggle");
+    const lblBots = document.getElementById("lblBotToggle");
+    const syncBotsUI = () => {
+      const on = selBots.value === "1";
+      btnBots?.classList.toggle("active", on);
+      if (lblBots) lblBots.textContent = on ? "Bật — Tự điền Bot" : "Tắt — Chỉ người thật";
+    };
+    btnBots?.addEventListener("click", () => {
+      selBots.value = selBots.value === "1" ? "0" : "1";
+      syncBotsUI();
+    });
+    selBots.addEventListener("change", syncBotsUI);
 
     const readLobbyOpts = () => ({
       name: document.getElementById("inpName").value.trim() || "Cáo Đêm",

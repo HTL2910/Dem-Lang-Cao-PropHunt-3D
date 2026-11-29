@@ -11,128 +11,221 @@
   <canvas id="gameCanvas"></canvas>
   <div id="nameplates"></div>
 
-  <!-- LOBBY SCREEN -->
+  <!-- LOBBY SCREEN (Stitch "Đêm Làng Cáo HUD" Design System) -->
   <div class="overlay-screen" id="lobbyScreen">
-    <div class="card">
-      <div class="title-row">
-        <h1>🐺 Đêm Làng Cáo — Prop Hunt 3D</h1>
-        <span class="pill" id="assetLoadBadge" style="padding:4px 9px">Đang nạp 3D...</span>
-      </div>
-      <p class="sub">
-        Phe Trốn hóa thân thành đồ vật hoặc cáo/mèo để hòa vào ngôi làng ban đêm.
-        Thợ Săn cầm đèn lồng đi lùng — chém nhầm mất máu, dùng Radar Đèn Lồng để khoanh vùng!
-      </p>
-
-      <div id="joinForm">
-        <div class="form-grid">
-          <label class="field">Tên người chơi
-            <input type="text" id="inpName" maxlength="18" value="Cáo Đêm" />
-          </label>
-          <label class="field">Ưu tiên vai trò
-            <select id="selPrefRole">
-              <option value="any">Ngẫu nhiên (Vui nhất)</option>
-              <option value="hider">Phe Trốn (Prop)</option>
-              <option value="hunter">Thợ Săn (Hunter)</option>
-            </select>
-          </label>
-          <label class="field">Số chỗ trong phòng (gồm Bot)
-            <select id="selSlots">
-              <option value="4">4 người chơi</option>
-              <option value="6" selected>6 người chơi</option>
-              <option value="8">8 người chơi</option>
-            </select>
-          </label>
-          <label class="field">AI Bot lấp chỗ trống
-            <select id="selBots">
-              <option value="1" selected>Có — tự điền Bot chơi ngay</option>
-              <option value="0">Không — chỉ người thật</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="btn-row">
-          <button class="btn primary" id="btnQuickPlay" disabled>⚡ Chơi Ngay</button>
-          <button class="btn gold" id="btnCreateRoom" disabled>🏠 Tạo Phòng Riêng</button>
-          <input type="text" id="inpRoomCode" placeholder="Mã phòng..." maxlength="6" style="width:118px;text-transform:uppercase" />
-          <button class="btn" id="btnJoinRoom" disabled>Vào Phòng</button>
-        </div>
-        <p id="lobbyErr" style="color:var(--danger);font-size:12px;margin:8px 0 0"></p>
-      </div>
-
-      <div id="roomWaitBox" class="roster-box hidden">
-        <div class="title-row">
-          <strong style="color:var(--mint)">Phòng: <span id="lblRoomCode">----</span></strong>
-          <div class="btn-row" style="margin:0">
-            <button class="btn sm" id="btnCopyInvite">📋 Copy Link Mời</button>
-            <button class="btn sm gold" id="btnStartMatch">▶ Bắt Đầu Trận</button>
+    <div class="stitch-shell">
+      <header class="crest-header">
+        <div class="crest-brand">
+          <div class="fox-emblem" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="32" height="32" fill="none">
+              <path d="M8 10L15 16L20 14L25 16L32 10L30 23L20 33L10 23L8 10Z" fill="rgba(77,243,216,0.18)" stroke="#FFB84D" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M14 21L17 22M26 21L23 22" stroke="#4DF3D8" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="20" cy="27" r="1.8" fill="#FFB84D"/>
+            </svg>
+          </div>
+          <div>
+            <div class="crest-title-row">
+              <h1>ĐÊM LÀNG CÁO <span class="sep">•</span> <span class="cyan">3D PROP HUNT</span></h1>
+              <span class="tag-arcane">ARCANE 3D</span>
+            </div>
+            <p class="crest-sub">Bản đồ: Làng Cổ Giếng Ngọc • Cross-Play WebGL &amp; Unity 6 URP • Tick 20 Hz</p>
           </div>
         </div>
-        <div class="roster-list" id="rosterList"></div>
+        <div class="crest-status">
+          <span class="status-pill emerald" id="assetLoadBadge">⏳ Đang nạp 3D...</span>
+        </div>
+      </header>
+
+      <div class="stitch-body">
+        <!-- SETUP CONSOLE -->
+        <div id="joinForm" class="talisman-panel">
+          <div class="panel-head">
+            <h2>⚔️ THIẾT LẬP TRẬN ĐẤU</h2>
+            <span class="meta-label">BÀN CỜ MA TRẬN</span>
+          </div>
+
+          <label class="field">
+            <span>TÊN THỢ SĂN / VẬT BIẾN HÌNH</span>
+            <input type="text" id="inpName" maxlength="18" value="Bác Ba Phi" />
+          </label>
+
+          <div class="field" style="margin-top:10px">
+            <span>CHỌN NGUYỆN VỌNG PHE VÀO TRẬN</span>
+            <div class="role-cards" id="roleCards">
+              <button type="button" class="role-card active" data-rolecard="any">
+                <div class="rc-top"><span>⚖️</span><span class="rc-badge">+20% VUI</span></div>
+                <strong>Ngẫu Nhiên</strong>
+                <small>Cân bằng phe tự động</small>
+              </button>
+              <button type="button" class="role-card fox" data-rolecard="hider">
+                <div class="rc-top"><span>🦊</span><span class="rc-badge cyan">8 DẠNG</span></div>
+                <strong>Phe Trốn</strong>
+                <small>Hóa thân thùng, rương, cáo</small>
+              </button>
+              <button type="button" class="role-card hunter" data-rolecard="hunter">
+                <div class="rc-top"><span>🏮</span><span class="rc-badge crimson">RADAR</span></div>
+                <strong>Thợ Săn</strong>
+                <small>Cầm đèn lồng đi lùng</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- Hidden selects kept in sync for automation & backwards compatibility -->
+          <div class="sr-controls" aria-hidden="true">
+            <select id="selPrefRole">
+              <option value="any" selected>Ngẫu nhiên</option>
+              <option value="hider">Phe Trốn</option>
+              <option value="hunter">Thợ Săn</option>
+            </select>
+            <select id="selSlots">
+              <option value="4">4</option>
+              <option value="6" selected>6</option>
+              <option value="8">8</option>
+            </select>
+            <select id="selBots">
+              <option value="1" selected>1</option>
+              <option value="0">0</option>
+            </select>
+          </div>
+
+          <div class="options-split">
+            <div class="opt-box">
+              <span class="meta-label">QUY MÔ PHÒNG</span>
+              <div class="seg-pills" id="slotPills">
+                <button type="button" class="seg-btn" data-slot="4">4 người</button>
+                <button type="button" class="seg-btn active" data-slot="6">6 người</button>
+                <button type="button" class="seg-btn" data-slot="8">8 người</button>
+              </div>
+            </div>
+            <div class="opt-box">
+              <span class="meta-label">AI BOT LẤP CHỖ TRỐNG</span>
+              <button type="button" class="bot-toggle active" id="btnBotToggle">
+                <span class="bt-dot"></span>
+                <span id="lblBotToggle">Bật — Tự điền Bot</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cta-stack">
+            <button class="btn primary lg" id="btnQuickPlay" disabled>⚡ CHƠI NGAY (GHÉP ĐỘI)</button>
+            <button class="btn gold-outline lg" id="btnCreateRoom" disabled>🏠 TẠO PHÒNG RIÊNG</button>
+          </div>
+
+          <div class="join-code-row">
+            <input type="text" id="inpRoomCode" placeholder="NHẬP MÃ PHÒNG BẠN BÈ..." maxlength="6" />
+            <button class="btn subtle" id="btnJoinRoom" disabled>VÀO PHÒNG</button>
+          </div>
+
+          <p id="lobbyErr" class="err-msg"></p>
+        </div>
+
+        <!-- WAITING ROOM ROSTER (Revealed after Create / Join) -->
+        <div id="roomWaitBox" class="talisman-panel hidden">
+          <div class="room-code-head">
+            <div class="room-code-pill">
+              <span class="meta-label">MÃ PHÒNG</span>
+              <strong id="lblRoomCode">----</strong>
+            </div>
+            <button class="btn subtle sm" id="btnCopyInvite">📋 Copy Link Mời</button>
+          </div>
+
+          <button class="btn amber-banner" id="btnStartMatch">▶ BẮT ĐẦU TRẬN ĐẤU</button>
+          <div class="meta-label" style="margin:10px 0 6px;display:flex;justify-content:space-between">
+            <span>DANH SÁCH TRONG SẢNH</span>
+            <span style="color:var(--mint)">● ĐÃ SẴN SÀNG</span>
+          </div>
+
+          <div class="roster-list" id="rosterList"></div>
+        </div>
       </div>
+
+      <footer class="lobby-footer">
+        <span>WASD Di chuyển • Chuột xoay góc • [1-8]/[E] Biến hình • [F] Khóa góc • [T] Huýt sáo • [Q] Radar</span>
+        <span style="color:var(--gold)">Cross-Play Ready • Port 8099</span>
+      </footer>
     </div>
   </div>
 
-  <!-- IN-GAME HUD -->
+  <!-- IN-GAME TACTICAL HUD (Stitch HUD Layout) -->
   <div id="hud" class="hidden">
-    <div class="crosshair"></div>
+    <div class="crosshair">
+      <span class="ch-dot"></span>
+    </div>
 
     <div class="hud-top">
-      <div class="pill">
-        <strong id="hudRole" style="color:var(--gold)">---</strong> • Phòng <strong id="hudCode">----</strong>
+      <!-- Top-Left Role Emblem & HP Card -->
+      <div class="talisman-hud tl-card" id="roleCardBox">
+        <div class="tl-head">
+          <span class="role-badge" id="hudRole">🎭 PHE TRỐN</span>
+          <span class="room-tag">PHÒNG <strong id="hudCode">----</strong></span>
+        </div>
+        <div class="hp-meta">
+          <span>Sinh Lực (HP)</span>
+          <strong id="hudHpTxt">100 / 100</strong>
+        </div>
         <div class="hp-track"><div class="hp-fill" id="hpFill"></div></div>
-        <small id="hudHpTxt" style="color:var(--muted)">100 / 100</small>
+        <div class="tl-sub" id="hudSubStatus">Vật thể: Sẵn sàng ẩn thân</div>
       </div>
 
-      <div class="pill phase-box">
-        <div>
-          <div id="hudPhase" style="font-size:11px;color:var(--mint)">CHUẨN BỊ</div>
-          <div class="phase-timer" id="hudTimer">00</div>
+      <!-- Top-Center Ornate Phase Crest -->
+      <div class="talisman-hud tc-crest">
+        <div class="phase-pill" id="hudPhase">CHUẨN BỊ</div>
+        <div class="timer-row">
+          <span class="phase-timer" id="hudTimer">00</span>
+          <span class="timer-unit">GIÂY</span>
         </div>
-        <div style="text-align:right">
-          <div style="font-size:11px;color:var(--muted)">Phe Trốn còn sống</div>
-          <strong id="hudAlive" style="font-size:16px;color:var(--gold)">0</strong>
-        </div>
+        <div class="alive-row">Phe Trốn còn sống: <strong id="hudAlive">0</strong></div>
       </div>
 
-      <div class="pill">
-        <div>Điểm: <strong id="hudScore" style="color:var(--mint)">0</strong></div>
-        <div class="btn-row" style="margin-top:4px">
-          <button class="btn sm" id="btnMute">🔊 Âm</button>
-          <button class="btn sm" id="btnHelpHint">❓ Phím</button>
+      <!-- Top-Right Score & Compact Telemetry -->
+      <div class="talisman-hud tr-card">
+        <div class="tr-upper">
+          <div class="score-box">
+            <span class="meta-label">ĐIỂM VÒNG NÀY</span>
+            <strong id="hudScore" class="score-val">0</strong>
+          </div>
+          <div class="icon-actions">
+            <button class="btn icon-btn" id="btnMute" title="Bật/Tắt âm thanh">🔊 Âm</button>
+            <button class="btn icon-btn" id="btnHelpHint" title="Hướng dẫn phím">?</button>
+          </div>
+        </div>
+        <div class="tr-tele">
+          <span>FPS <strong id="pFps" style="color:var(--mint)">60</strong></span>
+          <span>Ping <strong id="pPing">0ms</strong></span>
+          <span>Calls <strong id="pCalls">0</strong></span>
+          <span>Tris <strong id="pTris">0</strong></span>
+        </div>
+        <div class="tr-quality">
+          <button class="q-pill" data-q="low">Low</button>
+          <button class="q-pill active" data-q="medium">Med</button>
+          <button class="q-pill" data-q="high">High</button>
         </div>
       </div>
     </div>
 
     <div class="feed-box" id="feedBox"></div>
 
-    <div class="perf-box">
-      <div>FPS: <strong id="pFps" style="color:var(--mint)">60</strong> • Ping: <strong id="pPing">0ms</strong></div>
-      <div>Calls: <strong id="pCalls">0</strong> • Tris: <strong id="pTris">0</strong></div>
-      <div class="btn-row" style="margin:2px 0 0">
-        <button class="btn sm" data-q="low">Low</button>
-        <button class="btn sm active" data-q="medium">Med</button>
-        <button class="btn sm" data-q="high">High</button>
-      </div>
-    </div>
-
     <div class="banner-center hidden" id="centerBanner"></div>
 
     <div class="bottom-dock">
       <div class="disguise-bar hidden" id="disguiseBar"></div>
-      <div class="skill-bar" id="skillBar"></div>
-      <div class="btn-row" style="margin:0;align-items:center">
-        <input type="text" id="chatInput" placeholder="Chat nhanh (Enter)..." maxlength="100" style="width:210px;padding:5px 9px;font-size:11px" />
-        <button class="btn sm" id="btnPointerLock">🖱 Khóa Chuột / Hoặc Kéo Chuột</button>
+      <div class="tactical-bar">
+        <div class="skill-bar" id="skillBar"></div>
+        <div class="dock-sep"></div>
+        <input type="text" id="chatInput" placeholder="Chat nhanh [Enter]..." maxlength="100" />
+        <button class="btn sm lock-btn" id="btnPointerLock">🖱 Khóa Chuột</button>
       </div>
     </div>
   </div>
 
   <!-- ROUND END SCOREBOARD -->
   <div class="overlay-screen hidden" id="roundEndScreen">
-    <div class="card">
-      <h1 id="roundWinnerTitle" style="margin:0 0 8px;color:var(--gold)">KẾT THÚC HIỆP</h1>
-      <p class="sub">Hiệp mới sẽ tự động bắt đầu sau vài giây...</p>
-      <div id="roundScoreList" class="roster-list"></div>
+    <div class="talisman-panel round-end-card">
+      <div class="panel-head">
+        <h1 id="roundWinnerTitle" style="margin:0;color:var(--gold);font-size:22px">KẾT THÚC HIỆP</h1>
+        <span class="status-pill emerald">Tự sang hiệp mới...</span>
+      </div>
+      <div id="roundScoreList" class="roster-list" style="margin-top:12px"></div>
     </div>
   </div>
 
