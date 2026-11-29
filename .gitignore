@@ -1,0 +1,38 @@
+# Unity generated & build folders
+VillagePropHuntUnity/[Ll]ibrary/
+VillagePropHuntUnity/[Tt]emp/
+VillagePropHuntUnity/[Oo]bj/
+VillagePropHuntUnity/[Bb]uild/
+VillagePropHuntUnity/[Bb]uilds/
+VillagePropHuntUnity/[Ll]ogs/
+VillagePropHuntUnity/[Uu]ser[Ss]ettings/
+VillagePropHuntUnity/[Mm]emoryCaptures/
+VillagePropHuntUnity/Assets/Screenshots/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Blender & logs
+*.blend1
+*.blend2
+unity_build.log
+
+# Node & Python
+node_modules/
+__pycache__/
+*.py[cod]
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,236 @@
+{
+  "summary": {
+    "totalOrigKB": 46747.0,
+    "totalOptKB": 1441.4,
+    "totalOrigTris": 39081,
+    "totalOptTris": 11730,
+    "sizeSavedPct": 96.9,
+    "triSavedPct": 70.0
+  },
+  "models": [
+    {
+      "file": "hunter_knight.glb",
+      "source": "tiny-knight.glb",
+      "origKB": 5368.6,
+      "optKB": 71.1,
+      "sizeSavedPct": 98.7,
+      "origTris": 1577,
+      "optTris": 559,
+      "triSavedPct": 64.6,
+      "meshes": 2,
+      "size": [
+        1.902,
+        2.665,
+        2.0
+      ]
+    },
+    {
+      "file": "house.glb",
+      "source": "medieval-house-castlevania.glb",
+      "origKB": 1589.8,
+      "optKB": 224.8,
+      "sizeSavedPct": 85.9,
+      "origTris": 2994,
+      "optTris": 1136,
+      "triSavedPct": 62.1,
+      "meshes": 1,
+      "size": [
+        1.282,
+        1.852,
+        1.517
+      ]
+    },
+    {
+      "file": "well.glb",
+      "source": "wishing-well.glb",
+      "origKB": 331.9,
+      "optKB": 55.1,
+      "sizeSavedPct": 83.4,
+      "origTris": 600,
+      "optTris": 270,
+      "triSavedPct": 55.0,
+      "meshes": 1,
+      "size": [
+        1.423,
+        2.0,
+        1.287
+      ]
+    },
+    {
+      "file": "windmill.glb",
+      "source": "windmill.glb",
+      "origKB": 9808.4,
+      "optKB": 317.5,
+      "sizeSavedPct": 96.8,
+      "origTris": 9914,
+      "optTris": 2576,
+      "triSavedPct": 74.0,
+      "meshes": 1,
+      "size": [
+        1.323,
+        1.988,
+        1.17
+      ]
+    },
+    {
+      "file": "pine.glb",
+      "source": "pine-tree.glb",
+      "origKB": 3780.9,
+      "optKB": 58.6,
+      "sizeSavedPct": 98.5,
+      "origTris": 2168,
+      "optTris": 650,
+      "triSavedPct": 70.0,
+      "meshes": 1,
+      "size": [
+        1.03,
+        1.908,
+        1.03
+      ]
+    },
+    {
+      "file": "bush.glb",
+      "source": "bush.glb",
+      "origKB": 1138.0,
+      "optKB": 104.1,
+      "sizeSavedPct": 90.9,
+      "origTris": 2990,
+      "optTris": 1046,
+      "triSavedPct": 65.0,
+      "meshes": 1,
+      "size": [
+        1.95,
+        2.017,
+        1.894
+      ]
+    },
+    {
+      "file": "prop_barrel.glb",
+      "source": "wooden-barrel.glb",
+      "origKB": 515.3,
+      "optKB": 97.3,
+      "sizeSavedPct": 81.1,
+      "origTris": 5724,
+      "optTris": 2002,
+      "triSavedPct": 65.0,
+      "meshes": 1,
+      "size": [
+        1.751,
+        1.998,
+        1.752
+      ]
+    },
+    {
+      "file": "prop_chest.glb",
+      "source": "treasure-chest.glb",
+      "origKB": 1583.5,
+      "optKB": 104.8,
+      "sizeSavedPct": 93.4,
+      "origTris": 2992,
+      "optTris": 956,
+      "triSavedPct": 68.0,
+      "meshes": 1,
+      "size": [
+        1.973,
+        1.444,
+        1.285
+      ]
+    },
+    {
+      "file": "prop_table.glb",
+      "source": "tavern-table.glb",
+      "origKB": 391.0,
+      "optKB": 72.3,
+      "sizeSavedPct": 81.5,
+      "origTris": 1795,
+      "optTris": 751,
+      "triSavedPct": 58.2,
+      "meshes": 1,
+      "size": [
+        1.994,
+        1.236,
+        1.998
+      ]
+    },
+    {
+      "file": "prop_chair.glb",
+      "source": "medieval-chair.glb",
+      "origKB": 1067.4,
+      "optKB": 62.9,
+      "sizeSavedPct": 94.1,
+      "origTris": 797,
+      "optTris": 301,
+      "triSavedPct": 62.2,
+      "meshes": 1,
+      "size": [
+        1.352,
+        2.003,
+        1.368
+      ]
+    },
+    {
+      "file": "prop_anvil.glb",
+      "source": "anvil.glb",
+      "origKB": 985.0,
+      "optKB": 56.3,
+      "sizeSavedPct": 94.3,
+      "origTris": 1000,
+      "optTris": 400,
+      "triSavedPct": 60.0,
+      "meshes": 1,
+      "size": [
+        2.002,
+        1.012,
+        0.922
+      ]
+    },
+    {
+      "file": "prop_fox.glb",
+      "source": "poly-fox.glb",
+      "origKB": 3624.8,
+      "optKB": 34.2,
+      "sizeSavedPct": 99.1,
+      "origTris": 3080,
+      "optTris": 81,
+      "triSavedPct": 97.4,
+      "meshes": 2,
+      "size": [
+        1.902,
+        2.0,
+        2.0
+      ]
+    },
+    {
+      "file": "prop_cat.glb",
+      "source": "cat.glb",
+      "origKB": 6128.1,
+      "optKB": 85.7,
+      "sizeSavedPct": 98.6,
+      "origTris": 2450,
+      "optTris": 742,
+      "triSavedPct": 69.7,
+      "meshes": 2,
+      "size": [
+        1.902,
+        3.088,
+        2.0
+      ]
+    },
+    {
+      "file": "prop_mushroom.glb",
+      "source": "mushroom.glb",
+      "origKB": 10434.3,
+      "optKB": 96.7,
+      "sizeSavedPct": 99.1,
+      "origTris": 1000,
+      "optTris": 260,
+      "triSavedPct": 74.0,
+      "meshes": 1,
+      "size": [
+        1.856,
+        1.913,
+        1.833
+      ]
+    }
+  ]
+}

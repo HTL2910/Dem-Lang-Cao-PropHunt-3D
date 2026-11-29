@@ -1,0 +1,12 @@
+{
+  "name": "dem-lang-cao-prop-hunt",
+  "version": "1.0.0",
+  "description": "3D Online Prop Hunt (Dem Lang Cao) with Zero-Dependency Node.js WebSocket Server and Optimized Meshy GLBs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

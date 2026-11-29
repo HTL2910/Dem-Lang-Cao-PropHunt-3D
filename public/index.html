@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <link rel="icon" href="data:," />
+  <title>🐺 Đêm Làng Cáo — 3D Online Prop Hunt</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="nameplates"></div>
+
+  <!-- LOBBY SCREEN -->
+  <div class="overlay-screen" id="lobbyScreen">
+    <div class="card">
+      <div class="title-row">
+        <h1>🐺 Đêm Làng Cáo — Prop Hunt 3D</h1>
+        <span class="pill" id="assetLoadBadge" style="padding:4px 9px">Đang nạp 3D...</span>
+      </div>
+      <p class="sub">
+        Phe Trốn hóa thân thành đồ vật hoặc cáo/mèo để hòa vào ngôi làng ban đêm.
+        Thợ Săn cầm đèn lồng đi lùng — chém nhầm mất máu, dùng Radar Đèn Lồng để khoanh vùng!
+      </p>
+
+      <div id="joinForm">
+        <div class="form-grid">
+          <label class="field">Tên người chơi
+            <input type="text" id="inpName" maxlength="18" value="Cáo Đêm" />
+          </label>
+          <label class="field">Ưu tiên vai trò
+            <select id="selPrefRole">
+              <option value="any">Ngẫu nhiên (Vui nhất)</option>
+              <option value="hider">Phe Trốn (Prop)</option>
+              <option value="hunter">Thợ Săn (Hunter)</option>
+            </select>
+          </label>
+          <label class="field">Số chỗ trong phòng (gồm Bot)
+            <select id="selSlots">
+              <option value="4">4 người chơi</option>
+              <option value="6" selected>6 người chơi</option>
+              <option value="8">8 người chơi</option>
+            </select>
+          </label>
+          <label class="field">AI Bot lấp chỗ trống
+            <select id="selBots">
+              <option value="1" selected>Có — tự điền Bot chơi ngay</option>
+              <option value="0">Không — chỉ người thật</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn primary" id="btnQuickPlay" disabled>⚡ Chơi Ngay</button>
+          <button class="btn gold" id="btnCreateRoom" disabled>🏠 Tạo Phòng Riêng</button>
+          <input type="text" id="inpRoomCode" placeholder="Mã phòng..." maxlength="6" style="width:118px;text-transform:uppercase" />
+          <button class="btn" id="btnJoinRoom" disabled>Vào Phòng</button>
+        </div>
+        <p id="lobbyErr" style="color:var(--danger);font-size:12px;margin:8px 0 0"></p>
+      </div>
+
+      <div id="roomWaitBox" class="roster-box hidden">
+        <div class="title-row">
+          <strong style="color:var(--mint)">Phòng: <span id="lblRoomCode">----</span></strong>
+          <div class="btn-row" style="margin:0">
+            <button class="btn sm" id="btnCopyInvite">📋 Copy Link Mời</button>
+            <button class="btn sm gold" id="btnStartMatch">▶ Bắt Đầu Trận</button>
+          </div>
+        </div>
+        <div class="roster-list" id="rosterList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hidden">
+    <div class="crosshair"></div>
+
+    <div class="hud-top">
+      <div class="pill">
+        <strong id="hudRole" style="color:var(--gold)">---</strong> • Phòng <strong id="hudCode">----</strong>
+        <div class="hp-track"><div class="hp-fill" id="hpFill"></div></div>
+        <small id="hudHpTxt" style="color:var(--muted)">100 / 100</small>
+      </div>
+
+      <div class="pill phase-box">
+        <div>
+          <div id="hudPhase" style="font-size:11px;color:var(--mint)">CHUẨN BỊ</div>
+          <div class="phase-timer" id="hudTimer">00</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:11px;color:var(--muted)">Phe Trốn còn sống</div>
+          <strong id="hudAlive" style="font-size:16px;color:var(--gold)">0</strong>
+        </div>
+      </div>
+
+      <div class="pill">
+        <div>Điểm: <strong id="hudScore" style="color:var(--mint)">0</strong></div>
+        <div class="btn-row" style="margin-top:4px">
+          <button class="btn sm" id="btnMute">🔊 Âm</button>
+          <button class="btn sm" id="btnHelpHint">❓ Phím</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="feed-box" id="feedBox"></div>
+
+    <div class="perf-box">
+      <div>FPS: <strong id="pFps" style="color:var(--mint)">60</strong> • Ping: <strong id="pPing">0ms</strong></div>
+      <div>Calls: <strong id="pCalls">0</strong> • Tris: <strong id="pTris">0</strong></div>
+      <div class="btn-row" style="margin:2px 0 0">
+        <button class="btn sm" data-q="low">Low</button>
+        <button class="btn sm active" data-q="medium">Med</button>
+        <button class="btn sm" data-q="high">High</button>
+      </div>
+    </div>
+
+    <div class="banner-center hidden" id="centerBanner"></div>
+
+    <div class="bottom-dock">
+      <div class="disguise-bar hidden" id="disguiseBar"></div>
+      <div class="skill-bar" id="skillBar"></div>
+      <div class="btn-row" style="margin:0;align-items:center">
+        <input type="text" id="chatInput" placeholder="Chat nhanh (Enter)..." maxlength="100" style="width:210px;padding:5px 9px;font-size:11px" />
+        <button class="btn sm" id="btnPointerLock">🖱 Khóa Chuột / Hoặc Kéo Chuột</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROUND END SCOREBOARD -->
+  <div class="overlay-screen hidden" id="roundEndScreen">
+    <div class="card">
+      <h1 id="roundWinnerTitle" style="margin:0 0 8px;color:var(--gold)">KẾT THÚC HIỆP</h1>
+      <p class="sub">Hiệp mới sẽ tự động bắt đầu sau vài giây...</p>
+      <div id="roundScoreList" class="roster-list"></div>
+    </div>
+  </div>
+
+  <script src="./js/lib/three.min.js"></script>
+  <script src="./js/lib/meshopt_decoder.js"></script>
+  <script src="./js/lib/glb_loader.js"></script>
+  <script src="./js/mapData.js"></script>
+  <script src="./js/net.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/vfx.js"></script>
+  <script src="./js/game.js"></script>
+</body>
+</html>
