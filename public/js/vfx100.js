@@ -1151,9 +1151,11 @@
             uniform float uTime; uniform float uAlpha; uniform vec3 uColorCore; uniform vec3 uColorMid;
             varying vec3 vNormal; varying vec3 vView; varying vec3 vPos;
             void main() {
-              float fres = pow(max(0.0001, 1.0 - abs(dot(normalize(vNormal), normalize(vView)))), 3.4);
+              float ndv = abs(dot(normalize(vNormal), normalize(vView)));
+              float fres = pow(max(0.0001, 1.0 - ndv), 3.2);
               float hex = 0.5 + 0.5 * sin(vPos.y * 18.0 - uTime * 6.0 + cos(vPos.x * 12.0));
-              vec3 col = mix(uColorMid * 1.2, uColorCore * 1.8, fres);
+              vec3 thinFilm = 0.5 + 0.5 * cos(fres * 9.0 + uTime * 0.8 + vec3(0.0, 2.1, 4.2));
+              vec3 col = mix(uColorMid * 1.15, uColorCore * 1.72, fres) + thinFilm * fres * 0.42;
               float a = (fres * 0.9 + hex * fres * 0.4) * uAlpha;
               if (a < 0.015) discard;
               gl_FragColor = vec4(col, a);
@@ -1200,7 +1202,10 @@
               float clip = smoothstep(0.18 + uProg * 0.55, 0.72 + uProg * 0.24, flame);
               if (clip < 0.03) discard;
               float fres = pow(max(0.0001, 1.0 - abs(dot(normalize(vNormal), normalize(vView)))), 1.5);
-              vec3 col = mix(uColorMid * 0.9, uColorCore * 1.7, smoothstep(0.32, 0.8, flame)) + uColorCore * fres * 0.65;
+              float heat = smoothstep(0.28, 0.82, flame);
+              vec3 soot = uColorMid * 0.22;
+              vec3 col = mix(soot, uColorMid * 1.35, smoothstep(0.12, 0.55, heat));
+              col = mix(col, uColorCore * 1.85, smoothstep(0.48, 0.92, heat)) + uColorCore * fres * 0.55;
               gl_FragColor = vec4(col, clip * uAlpha);
             }
           `,
