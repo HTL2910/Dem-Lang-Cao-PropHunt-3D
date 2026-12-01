@@ -59,7 +59,7 @@
       transition: transform 0.22s ease, opacity 0.22s ease;
     }
     .drawer.collapsed { transform: translateX(-340px); opacity: 0; pointer-events: none; }
-    .mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .mode-switch { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
     .mode-tab {
       padding: 6px 5px; border-radius: 6px; font-size: 10.5px; font-weight: 800;
       border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.04);
@@ -134,6 +134,33 @@
     .dock-btn.primary { border-color: var(--gold); color: var(--gold); background: rgba(255,184,77,0.16); }
     .dock-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(77,243,216,0.18); }
     .hidden { display: none !important; }
+    .skill-dock { gap: 6px; padding: 7px 10px; }
+    .skill-slot-btn {
+      position: relative; overflow: hidden; min-width: 106px; max-width: 128px;
+      padding: 5px 8px; border-radius: 7px; text-align: left; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(14,20,38,0.85); color: var(--text);
+      display: flex; flex-direction: column; gap: 1px; transition: border-color 0.15s, transform 0.1s;
+    }
+    .skill-slot-btn:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .skill-slot-btn.casting { border-color: var(--cyan); box-shadow: 0 0 12px rgba(77,243,216,0.4); }
+    .skill-slot-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; position: relative; z-index: 2; }
+    .skill-key {
+      font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 4px;
+      background: rgba(255,184,77,0.22); color: var(--gold); border: 1px solid rgba(255,184,77,0.45);
+    }
+    .skill-cd-num { font-size: 9.5px; font-weight: 800; color: var(--cyan); font-variant-numeric: tabular-nums; }
+    .skill-slot-name {
+      position: relative; z-index: 2; font-size: 10px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e2e8f0;
+    }
+    .skill-cd-fill {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 0%; z-index: 1;
+      background: rgba(5,8,20,0.72); border-right: 1px solid rgba(77,243,216,0.5); pointer-events: none;
+    }
+    .skill-combo {
+      font-size: 10.5px; font-weight: 900; color: var(--gold); padding: 4px 8px; border-radius: 6px;
+      background: rgba(255,184,77,0.14); border: 1px solid rgba(255,184,77,0.4); white-space: nowrap;
+    }
     .glsl-param {
       display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); white-space: nowrap;
     }
@@ -245,9 +272,10 @@
     <div class="mode-switch">
       <button class="mode-tab active" id="tabMaster">✨ 3,000 Master</button>
       <button class="mode-tab" id="tabAtoms">🧬 10,000 Atoms</button>
+      <button class="mode-tab" id="tabSkills">⚔️ 1,000 Skills</button>
       <button class="mode-tab" id="tabGlsl">🎨 40 GLSL</button>
     </div>
-    <div class="search-row"><input type="text" id="inpSearch" placeholder="Tìm tên, key hoặc mã (#3000, #A10000)..." /></div>
+    <div class="search-row"><input type="text" id="inpSearch" placeholder="Tìm tên, key hoặc mã (#3000, #A10000, #S1000)..." /></div>
     <div class="cat-tabs" id="catTabs"></div>
     <div class="filter-row">
       <select class="filter-select" id="selPalette" aria-label="Palette filter"></select>
@@ -290,6 +318,19 @@
     <button class="dock-btn" id="btnExitGlsl">↩ 3D VFX</button>
   </div>
 
+  <div class="hero-dock hidden" id="skillDock">
+    <select class="filter-select" id="selSkillClass" aria-label="Hero Class" style="width:154px"></select>
+    <button class="skill-slot-btn" id="slotBtnQ" data-slot="Q"><div class="skill-cd-fill" id="cdFillQ"></div><div class="skill-slot-top"><span class="skill-key">Q</span><span class="skill-cd-num" id="cdTxtQ">READY</span></div><div class="skill-slot-name" id="slotNameQ">—</div></button>
+    <button class="skill-slot-btn" id="slotBtnW" data-slot="W"><div class="skill-cd-fill" id="cdFillW"></div><div class="skill-slot-top"><span class="skill-key">W</span><span class="skill-cd-num" id="cdTxtW">READY</span></div><div class="skill-slot-name" id="slotNameW">—</div></button>
+    <button class="skill-slot-btn" id="slotBtnE" data-slot="E"><div class="skill-cd-fill" id="cdFillE"></div><div class="skill-slot-top"><span class="skill-key">E</span><span class="skill-cd-num" id="cdTxtE">READY</span></div><div class="skill-slot-name" id="slotNameE">—</div></button>
+    <button class="skill-slot-btn" id="slotBtnR" data-slot="R"><div class="skill-cd-fill" id="cdFillR"></div><div class="skill-slot-top"><span class="skill-key">R</span><span class="skill-cd-num" id="cdTxtR">READY</span></div><div class="skill-slot-name" id="slotNameR">—</div></button>
+    <button class="skill-slot-btn" id="slotBtnF" data-slot="F"><div class="skill-cd-fill" id="cdFillF"></div><div class="skill-slot-top"><span class="skill-key">F</span><span class="skill-cd-num" id="cdTxtF">READY</span></div><div class="skill-slot-name" id="slotNameF">—</div></button>
+    <span class="skill-combo hidden" id="skillComboBadge">COMBO ×0</span>
+    <button class="dock-btn" id="btnAutoCombo">🔄 Auto Combo</button>
+    <button class="dock-btn primary" id="btnRandSkill">🎲 Skill</button>
+    <button class="dock-btn" id="btnClearSkills">🧹 Xóa</button>
+  </div>
+
   <div class="glsl-modal hidden" id="glslModal">
     <div class="glsl-modal-card">
       <div class="glsl-modal-head">
@@ -310,6 +351,8 @@
   <script src="./js/vfx1000_atoms.js"></script>
   <script src="./js/vfx100.js"></script>
   <script src="./js/vfx_character.js"></script>
+  <script src="./js/vfx_skills_1000.js"></script>
+  <script src="./js/vfx_skill_runner.js"></script>
   <script src="./js/glsl_studies_catalog.js"></script>
   <script src="./js/glsl_studies_runner.js"></script>
   <script>
@@ -441,10 +484,21 @@
       const npCharEl = document.getElementById("npCharState");
       const heroChar = new window.VFXCharacterController(scene, THREE, {
         modelUrl: "/assets/models/vfx_hero.glb",
+        role: "dummy",
         onStateChange: (st) => {
-          if (npCharEl) npCharEl.textContent = st.enabled ? st.label : "🧍 Nhân vật: Đã Ẩn";
+          if (npCharEl && bankMode !== "glsl") {
+            npCharEl.textContent = st.enabled ? st.label : "🧍 Nhân vật: Đã Ẩn";
+          }
         },
       });
+      const casterChar = new window.VFXCharacterController(scene, THREE, {
+        modelUrl: "/assets/models/vfx_hero.glb",
+        role: "hero",
+        x: -1.75,
+        z: 0.90,
+        yaw: 2.04,
+      });
+      casterChar.setEnabled(false);
 
       const engine = new window.VFX100Engine(scene, THREE, {
         onShake: (mag, dur) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur || 0.3); },
@@ -466,15 +520,19 @@
       const ROW_STRIDE = ROW_HEIGHT + ROW_GAP;
       const OVERSCAN = 6;
 
-      let bankMode = "master"; // "master" | "atoms" | "glsl"
+      let bankMode = "master"; // "master" | "atoms" | "skills" | "glsl"
       let selectedCat = "all";
       let selectedFamily = "all";
+      let selectedSkillClass = "all";
+      let selectedSkillSlot = "all";
+      let selectedCastAnim = "all";
       let selectedGlslCat = "all";
       let selectedPalette = "all"; // "all" | 0..19
       let selectedModifier = "all"; // "all" | 0..4
       let searchTxt = "";
       let selectedPreset = window.VFX_CATALOG[4];
       let selectedAtom = null;
+      let selectedSkill = window.VFX_SKILLS_1000 ? window.VFX_SKILLS_1000[0] : null;
       let selectedStudy = window.GLSL_STUDIES ? window.GLSL_STUDIES[0] : null;
       let autoShow = true;
       let autoIdx = 0;
@@ -512,6 +570,14 @@
         code: a.code,
         hex: "#" + a.cMid.toString(16).padStart(6, "0"),
         hay: `${a.id} ${a.code} ${a.key} ${a.name} ${a.family} ${a.familyLabel} ${a.palette} ${a.paletteLabel} ${a.modifier} ${a.modifierLabel}`.toLowerCase(),
+      }));
+
+      const SKILL_INDEX = (window.VFX_SKILLS_1000 || []).map((sk) => ({
+        item: sk,
+        id: sk.id,
+        code: sk.code,
+        hex: sk.color || "#4df3d8",
+        hay: `${sk.id} ${sk.code} ${sk.key} ${sk.name} ${sk.classId} ${sk.classShort} ${sk.slot} ${sk.castAnim} ${sk.moveType} ${sk.desc}`.toLowerCase(),
       }));
 
       const GLSL_BY_ID = Object.create(null);
@@ -580,15 +646,121 @@
             e.preventDefault();
             toggleDrawer();
           }
+          return;
+        }
+        if (bankMode === "skills") {
+          const t = e.target;
+          const inInput = t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA");
+          if (!inInput && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            const slotMap = { KeyQ: "Q", KeyW: "W", KeyE: "E", KeyR: "R", KeyF: "F" };
+            if (slotMap[e.code]) {
+              e.preventDefault();
+              castSlotInteractive(slotMap[e.code]);
+            } else if (e.code === "Space") {
+              e.preventDefault();
+              castRandomSkillInteractive();
+            }
+          }
         }
       });
 
       const btnBloom = document.getElementById("btnBloom");
       const heroDock = document.getElementById("heroDock");
       const glslDock = document.getElementById("glslDock");
+      const skillDock = document.getElementById("skillDock");
+      const selSkillClass = document.getElementById("selSkillClass");
+      const skillComboBadge = document.getElementById("skillComboBadge");
       const glslModal = document.getElementById("glslModal");
       const glslModalTitle = document.getElementById("glslModalTitle");
       const glslCodeEl = document.getElementById("glslCode");
+
+      if (selSkillClass && window.VFX_SKILL_CLASSES) {
+        selSkillClass.innerHTML = window.VFX_SKILL_CLASSES.map(
+          (c) => `<option value="${c.id}">${escHtml(c.label)}</option>`
+        ).join("");
+      }
+
+      const CAST_ANIM_OPTS = [
+        "CastSlash", "CastSpin", "CastThrust", "CastSlam", "CastBeam",
+        "CastSummon", "CastNova", "CastBarrier", "CastDash", "CastUltimate",
+      ];
+      let dropdownModeLoaded = "";
+      function syncFilterDropdowns() {
+        const want = bankMode === "skills" ? "skills" : "vfx";
+        if (dropdownModeLoaded !== want) {
+          dropdownModeLoaded = want;
+          if (want === "skills") {
+            selPalette.innerHTML =
+              `<option value="all">🎯 Slot: Tất cả (Q-F)</option>` +
+              (window.VFX_SKILL_SLOTS || []).map((s) => `<option value="${s.slot}">${escHtml(s.label)}</option>`).join("");
+            selModifier.innerHTML =
+              `<option value="all">⚔️ Động tác: Tất cả (10)</option>` +
+              CAST_ANIM_OPTS.map((a) => `<option value="${a}">${a}</option>`).join("");
+          } else {
+            selPalette.innerHTML =
+              `<option value="all">🎨 Màu: Tất cả (${window.VFX_PALETTES.length})</option>` +
+              window.VFX_PALETTES.map((p) => `<option value="${p.idx}">${p.idx + 1}. ${escHtml(p.label)}</option>`).join("");
+            selModifier.innerHTML =
+              `<option value="all">⚡ Biến thể: Tất cả (${window.VFX_ATOM_MODIFIERS.length})</option>` +
+              window.VFX_ATOM_MODIFIERS.map((m) => `<option value="${m.idx}">${escHtml(m.label)} (${escHtml(m.short)})</option>`).join("");
+          }
+        }
+        if (want === "skills") {
+          selPalette.disabled = false;
+          selModifier.disabled = false;
+          selPalette.value = String(selectedSkillSlot);
+          selModifier.value = String(selectedCastAnim);
+          selModifier.title = "Lọc theo hoạt ảnh tung chiêu (Cast*)";
+        } else {
+          selPalette.disabled = (bankMode === "glsl");
+          selModifier.disabled = (bankMode !== "atoms");
+          selModifier.title = bankMode === "atoms"
+            ? "Lọc theo Biến thể (Modifier)"
+            : "Bộ lọc Biến thể áp dụng cho chế độ 10,000 Atoms";
+          selPalette.value = String(selectedPalette);
+          selModifier.value = String(selectedModifier);
+        }
+      }
+
+      let skillRunner = null;
+      skillRunner = new window.VFXSkillRunner(engine, casterChar, heroChar, {
+        onChange: (st) => syncSkillDockUI(st),
+      });
+
+      function syncSkillDockUI(st) {
+        const state = st || (skillRunner && skillRunner.getState());
+        if (!state) return;
+        if (selSkillClass && selSkillClass.value !== state.activeClassId) {
+          selSkillClass.value = state.activeClassId;
+        }
+        const eq = state.equippedSkills || (skillRunner ? skillRunner.getEquippedSkills() : {});
+        const slots = ["Q", "W", "E", "R", "F"];
+        for (let i = 0; i < slots.length; i++) {
+          const sKey = slots[i];
+          const sk = eq[sKey];
+          const btn = document.getElementById("slotBtn" + sKey);
+          const nameEl = document.getElementById("slotName" + sKey);
+          const txtEl = document.getElementById("cdTxt" + sKey);
+          const fillEl = document.getElementById("cdFill" + sKey);
+          const rem = state.cooldowns[sKey] || 0;
+          const tot = state.cooldownTotals[sKey] || 1500;
+          if (nameEl) nameEl.textContent = sk ? sk.shortName : "—";
+          if (btn) {
+            btn.title = sk ? `${sk.code} ${sk.name} — ${sk.castAnim}` : sKey;
+            btn.style.borderColor = rem > 0 ? "rgba(255,255,255,0.12)" : (sk ? sk.color : "rgba(255,255,255,0.22)");
+            btn.classList.toggle("casting", Boolean(casterChar.enabled && casterChar.state.indexOf("Cast") === 0 && state.lastSkill && state.lastSkill.slot === sKey));
+          }
+          if (txtEl) txtEl.textContent = rem > 0 ? (rem / 1000).toFixed(1) + "s" : "READY";
+          if (fillEl) fillEl.style.width = rem > 0 ? Math.min(100, (rem / Math.max(1, tot)) * 100).toFixed(1) + "%" : "0%";
+        }
+        if (skillComboBadge) {
+          skillComboBadge.classList.toggle("hidden", state.comboCount < 2);
+          skillComboBadge.textContent = `COMBO ×${state.comboCount}`;
+        }
+        const autoBtn = document.getElementById("btnAutoCombo");
+        if (autoBtn) autoBtn.classList.toggle("active", state.autoCombo);
+      }
+      syncSkillDockUI();
       btnBloom.onclick = () => {
         composer.setEnabled(!composer.enabled);
         btnBloom.classList.toggle("active", composer.enabled);
@@ -604,6 +776,9 @@
           } else if (bankMode === "atoms") {
             const allFams = [{ id: "all", short: "Tất cả (10,000)" }, ...window.VFX_ATOM_FAMILIES];
             catTabs.innerHTML = allFams.map((f) => `<button class="cat-btn${selectedFamily === f.id ? " active" : ""}" data-fam="${f.id}">${escHtml(f.short)}</button>`).join("");
+          } else if (bankMode === "skills") {
+            const allCls = [{ id: "all", short: `Tất cả (${SKILL_INDEX.length})` }, ...(window.VFX_SKILL_CLASSES || [])];
+            catTabs.innerHTML = allCls.map((c) => `<button class="cat-btn${selectedSkillClass === c.id ? " active" : ""}" data-scls="${c.id}">${escHtml(c.short)}</button>`).join("");
           } else {
             const allGlsl = [{ id: "all", label: `Tất cả (${GLSL_INDEX.length})` }, ...(window.GLSL_STUDY_CATEGORIES || [])];
             catTabs.innerHTML = allGlsl.map((g) => `<button class="cat-btn${selectedGlslCat === g.id ? " active" : ""}" data-gcat="${g.id}">${escHtml(g.label)}</button>`).join("");
@@ -611,19 +786,27 @@
           cachedViewH = listEl.clientHeight || cachedViewH;
         } else {
           const btns = catTabs.children;
-          const activeKey = bankMode === "master" ? selectedCat : bankMode === "atoms" ? selectedFamily : selectedGlslCat;
+          const activeKey =
+            bankMode === "master"
+              ? selectedCat
+              : bankMode === "atoms"
+                ? selectedFamily
+                : bankMode === "skills"
+                  ? selectedSkillClass
+                  : selectedGlslCat;
           for (let i = 0; i < btns.length; i++) {
-            const key = bankMode === "master" ? btns[i].dataset.cat : bankMode === "atoms" ? btns[i].dataset.fam : btns[i].dataset.gcat;
+            const key =
+              bankMode === "master"
+                ? btns[i].dataset.cat
+                : bankMode === "atoms"
+                  ? btns[i].dataset.fam
+                  : bankMode === "skills"
+                    ? btns[i].dataset.scls
+                    : btns[i].dataset.gcat;
             btns[i].classList.toggle("active", key === activeKey);
           }
         }
-        selPalette.disabled = (bankMode === "glsl");
-        selModifier.disabled = (bankMode !== "atoms");
-        selModifier.title = bankMode === "atoms"
-          ? "Lọc theo Biến thể (Modifier)"
-          : "Bộ lọc Biến thể áp dụng cho chế độ 10,000 Atoms";
-        selPalette.value = String(selectedPalette);
-        selModifier.value = String(selectedModifier);
+        syncFilterDropdowns();
       }
 
       function renderAtomChips(atomIds) {
@@ -639,7 +822,7 @@
         const rows = viewportEl.children;
         for (let i = 0; i < rows.length; i++) {
           const row = rows[i];
-          const rowId = isAtomMode ? Number(row.dataset.atomId) : Number(row.dataset.id);
+          const rowId = isAtomMode ? Number(row.dataset.atomId) : Number(row.dataset.id || row.dataset.skillId || row.dataset.glslId);
           row.classList.toggle("selected", rowId === activeId);
         }
       }
@@ -703,18 +886,86 @@
         glslModal.classList.remove("hidden");
       }
 
+      function updateNowPlayingSkill(sk) {
+        selectedSkill = sk;
+        npTag.textContent = `SKILL ${sk.code} • ${sk.classShort.toUpperCase()} [${sk.slot}] • ${sk.castAnim.toUpperCase()}`;
+        npTitle.textContent = sk.name;
+        npDesc.textContent = sk.desc;
+        const chips = [sk.chargeAtom, sk.impactAtom];
+        if (sk.finisherAtom) chips.push(sk.finisherAtom);
+        renderAtomChips(chips);
+        if (sk.presetId) {
+          npChips.insertAdjacentHTML("beforeend", `<button class="atom-chip" data-chip-master="${sk.presetId}" title="Master VFX #${sk.presetId}">✨ Master #${String(sk.presetId).padStart(4, "0")}</button>`);
+        }
+        if (bankMode === "skills") syncVisibleSelection(false, sk.id);
+      }
+
+      function triggerSkill(skillOrId, opts = { ignoreCooldown: true }) {
+        if (bankMode !== "skills") switchMode("skills", false);
+        autoShow = false;
+        document.getElementById("btnAutoShow").classList.remove("active");
+        const sk = skillRunner.castSkill(skillOrId, opts);
+        if (sk) updateNowPlayingSkill(sk);
+        return sk;
+      }
+
+      function castSlotInteractive(slot) {
+        const sk = skillRunner.castSlot(slot, { ignoreCooldown: false }) || skillRunner.castSlot(slot, { ignoreCooldown: true });
+        if (sk) updateNowPlayingSkill(sk);
+        return sk;
+      }
+
+      function castRandomSkillInteractive() {
+        const pool = filteredEntries.length && bankMode === "skills" ? filteredEntries : SKILL_INDEX;
+        if (!pool.length) return null;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        return triggerSkill(pick.item, { ignoreCooldown: true });
+      }
+
       function switchMode(mode, shouldTriggerStudy = true) {
+        const prevMode = bankMode;
         bankMode = mode;
         document.getElementById("tabMaster").classList.toggle("active", mode === "master");
         document.getElementById("tabAtoms").classList.toggle("active", mode === "atoms");
+        document.getElementById("tabSkills").classList.toggle("active", mode === "skills");
         document.getElementById("tabGlsl").classList.toggle("active", mode === "glsl");
         const isGlsl = mode === "glsl";
-        heroDock.classList.toggle("hidden", isGlsl);
+        const isSkills = mode === "skills";
+        heroDock.classList.toggle("hidden", isGlsl || isSkills);
         glslDock.classList.toggle("hidden", !isGlsl);
+        skillDock.classList.toggle("hidden", !isSkills);
+
         if (isGlsl) {
+          skillRunner.autoCombo = false;
+          skillRunner.clearPending();
+          casterChar.setEnabled(false);
           if (shouldTriggerStudy) openStudy(selectedStudy ? selectedStudy.id : 1);
         } else {
           glslRunner.close();
+          if (isSkills) {
+            autoShow = false;
+            document.getElementById("btnAutoShow").classList.remove("active");
+            const showChars = btnChar.classList.contains("active");
+            casterChar.setHome(-1.75, 0.90, 2.04, true);
+            casterChar.setEnabled(showChars);
+            heroChar.setHome(1.75, -0.90, -1.10, true);
+            heroChar.setEnabled(showChars);
+            if (prevMode !== "skills") {
+              const sk = skillRunner.lastSkill || selectedSkill || (window.VFX_SKILLS_1000 && window.VFX_SKILLS_1000[0]);
+              if (sk) {
+                updateNowPlayingSkill(sk);
+                skillRunner.castSkill(sk, { ignoreCooldown: true });
+              }
+            }
+          } else {
+            skillRunner.autoCombo = false;
+            skillRunner.clearPending();
+            casterChar.setEnabled(false);
+            const showChars = btnChar.classList.contains("active");
+            heroChar.setHome(0.0, 0.35, 0.36, true);
+            heroChar.setEnabled(showChars);
+            heroChar.reset();
+          }
           if (npCharEl) {
             const st = heroChar.getState();
             npCharEl.textContent = st.enabled ? st.label : "🧍 Nhân vật: Đã Ẩn";
@@ -788,6 +1039,20 @@
             out.push(e);
           }
           listCount.innerHTML = `<span>${out.length} / ${window.VFX_ATOMS_10000.length} Atoms</span><span>Ảo hóa 60 FPS</span>`;
+        } else if (bankMode === "skills") {
+          const filterCls = selectedSkillClass !== "all";
+          const filterSlot = selectedSkillSlot !== "all";
+          const filterAnim = selectedCastAnim !== "all";
+          for (let i = 0; i < SKILL_INDEX.length; i++) {
+            const e = SKILL_INDEX[i];
+            const sk = e.item;
+            if (filterCls && sk.classId !== selectedSkillClass) continue;
+            if (filterSlot && sk.slot !== selectedSkillSlot) continue;
+            if (filterAnim && sk.castAnim !== selectedCastAnim) continue;
+            if (q && e.hay.indexOf(q) === -1) continue;
+            out.push(e);
+          }
+          listCount.innerHTML = `<span>${out.length} / ${SKILL_INDEX.length} Skills</span><span>10 Class × Q·W·E·R·F</span>`;
         } else {
           const filterG = selectedGlslCat !== "all";
           for (let i = 0; i < GLSL_INDEX.length; i++) {
@@ -846,6 +1111,17 @@
               `<div class="vfx-meta"><div class="vfx-name">${escHtml(a.shortName)}</div><div class="vfx-sub">${escHtml(a.family)} • ${escHtml(a.paletteLabel)} • ${escHtml(a.modifierLabel)}</div></div>` +
               `<span class="vfx-swatch" style="background:${e.hex}"></span></button>`;
           }
+        } else if (bankMode === "skills") {
+          const selId = selectedSkill ? selectedSkill.id : -1;
+          for (let i = startIdx; i < endIdx; i++) {
+            const e = filteredEntries[i];
+            const sk = e.item;
+            parts[i - startIdx] =
+              `<button class="vfx-item${selId === e.id ? " selected" : ""}" data-skill-id="${e.id}">` +
+              `<span class="vfx-id">${e.code}</span>` +
+              `<div class="vfx-meta"><div class="vfx-name">[${sk.slot}] ${escHtml(sk.shortName)}</div><div class="vfx-sub">${escHtml(sk.classShort)} • ${escHtml(sk.castAnim)} • #A${sk.impactAtom}</div></div>` +
+              `<span class="vfx-swatch" style="background:${e.hex}"></span></button>`;
+          }
         } else {
           const selId = selectedStudy ? selectedStudy.id : -1;
           for (let i = startIdx; i < endIdx; i++) {
@@ -877,6 +1153,7 @@
 
       document.getElementById("tabMaster").onclick = () => switchMode("master", false);
       document.getElementById("tabAtoms").onclick = () => switchMode("atoms", false);
+      document.getElementById("tabSkills").onclick = () => switchMode("skills", false);
       document.getElementById("tabGlsl").onclick = () => switchMode("glsl", true);
 
       document.getElementById("btnRandomCombo").onclick = () => {
@@ -889,16 +1166,26 @@
         if (bCat) { selectedCat = bCat.dataset.cat; renderTabs(); applyFiltersAndRender(true); return; }
         const bFam = e.target.closest("[data-fam]");
         if (bFam) { selectedFamily = bFam.dataset.fam; renderTabs(); applyFiltersAndRender(true); return; }
+        const bSCls = e.target.closest("[data-scls]");
+        if (bSCls) { selectedSkillClass = bSCls.dataset.scls; renderTabs(); applyFiltersAndRender(true); return; }
         const bG = e.target.closest("[data-gcat]");
         if (bG) { selectedGlslCat = bG.dataset.gcat; renderTabs(); applyFiltersAndRender(true); }
       });
 
       selPalette.addEventListener("change", (e) => {
-        selectedPalette = e.target.value === "all" ? "all" : Number(e.target.value);
+        if (bankMode === "skills") {
+          selectedSkillSlot = e.target.value;
+        } else {
+          selectedPalette = e.target.value === "all" ? "all" : Number(e.target.value);
+        }
         applyFiltersAndRender(true);
       });
       selModifier.addEventListener("change", (e) => {
-        selectedModifier = e.target.value === "all" ? "all" : Number(e.target.value);
+        if (bankMode === "skills") {
+          selectedCastAnim = e.target.value;
+        } else {
+          selectedModifier = e.target.value === "all" ? "all" : Number(e.target.value);
+        }
         applyFiltersAndRender(true);
       });
 
@@ -911,10 +1198,37 @@
           if (p) triggerPreset(p, 0, 0.05, 0);
         } else if (item.dataset.atomId) {
           triggerAtom(Number(item.dataset.atomId), 0, 0.05, 0);
+        } else if (item.dataset.skillId) {
+          triggerSkill(Number(item.dataset.skillId), { ignoreCooldown: true });
         } else if (item.dataset.glslId) {
           openStudy(Number(item.dataset.glslId));
         }
       });
+
+      if (selSkillClass) {
+        selSkillClass.addEventListener("change", (e) => {
+          skillRunner.setClass(e.target.value, 0);
+          selectedSkillClass = e.target.value;
+          renderTabs();
+          applyFiltersAndRender(true);
+          castSlotInteractive("Q");
+        });
+      }
+      document.querySelectorAll("[data-slot]").forEach((btn) => {
+        btn.addEventListener("click", () => castSlotInteractive(btn.dataset.slot));
+      });
+      document.getElementById("btnAutoCombo").onclick = () => {
+        skillRunner.autoCombo = !skillRunner.autoCombo;
+        if (skillRunner.autoCombo) skillRunner._autoTimer = 0.05;
+        syncSkillDockUI();
+      };
+      document.getElementById("btnRandSkill").onclick = () => castRandomSkillInteractive();
+      document.getElementById("btnClearSkills").onclick = () => {
+        engine.clear();
+        skillRunner.reset();
+        casterChar.setHome(-1.75, 0.90, 2.04, true);
+        heroChar.setHome(1.75, -0.90, -1.10, true);
+      };
 
       [
         ["rngSpeed", "speed"],
@@ -935,6 +1249,12 @@
       };
 
       npChips.addEventListener("click", (e) => {
+        const mChip = e.target.closest("[data-chip-master]");
+        if (mChip) {
+          const p = MASTER_BY_ID[Number(mChip.dataset.chipMaster)];
+          if (p) triggerPreset(p, 0, 0.05, 0);
+          return;
+        }
         const chip = e.target.closest("[data-chip-atom]");
         if (!chip) return;
         autoShow = false; document.getElementById("btnAutoShow").classList.remove("active");
@@ -957,9 +1277,11 @@
 
       const btnChar = document.getElementById("btnChar");
       btnChar.onclick = () => {
-        heroChar.setEnabled(!heroChar.enabled);
-        btnChar.classList.toggle("active", heroChar.enabled);
-        btnChar.textContent = heroChar.enabled ? "🧍 Target ON" : "🧍 Target OFF";
+        const nextEn = !heroChar.enabled;
+        heroChar.setEnabled(nextEn);
+        casterChar.setEnabled(nextEn && bankMode === "skills");
+        btnChar.classList.toggle("active", nextEn);
+        btnChar.textContent = nextEn ? "🧍 Target ON" : "🧍 Target OFF";
       };
 
       const btnAuto = document.getElementById("btnAutoShow");
@@ -979,6 +1301,8 @@
       });
 
       let camYaw = 0.48, camPitch = 0.34, camDist = 22.5, dragging = false, lastX = 0, lastY = 0;
+      const btnResetCamEl = document.getElementById("btnResetCam");
+      if (btnResetCamEl) btnResetCamEl.onclick = () => { camYaw = 0.48; camPitch = 0.34; camDist = 22.5; };
       const raycaster = new THREE.Raycaster(), pointerNdc = new THREE.Vector2();
       canvas.addEventListener("contextmenu", (e) => e.preventDefault());
       canvas.addEventListener("pointerdown", (e) => {
@@ -993,8 +1317,14 @@
           raycaster.setFromCamera(pointerNdc, camera);
           const hits = raycaster.intersectObject(floor);
           const pt = hits.length ? hits[0].point : new THREE.Vector3(0, 0.05, 0);
-          if (bankMode === "atoms" && selectedAtom) triggerAtom(selectedAtom.id, pt.x, 0.05, pt.z);
-          else triggerPreset(selectedPreset, pt.x, 0.05, pt.z);
+          if (bankMode === "skills") {
+            const sk = skillRunner.lastSkill || selectedSkill || (window.VFX_SKILLS_1000 && window.VFX_SKILLS_1000[0]);
+            if (sk) triggerSkill(sk, { ignoreCooldown: true });
+          } else if (bankMode === "atoms" && selectedAtom) {
+            triggerAtom(selectedAtom.id, pt.x, 0.05, pt.z);
+          } else {
+            triggerPreset(selectedPreset, pt.x, 0.05, pt.z);
+          }
         }
       });
       window.addEventListener("pointerup", () => { dragging = false; });
@@ -1057,11 +1387,9 @@
           triggerCombo(0, 0.05, 0);
         },
         openAtomBank: (famId = "all") => {
-          bankMode = "atoms"; selectedFamily = famId;
+          selectedFamily = famId;
           drawer.classList.remove("collapsed");
-          document.getElementById("tabAtoms").classList.add("active");
-          document.getElementById("tabMaster").classList.remove("active");
-          renderTabs(); applyFiltersAndRender(true);
+          switchMode("atoms", false);
         },
         setFilter(optsOrMode, catOrFam, pal, mod, search) {
           const isObj = optsOrMode && typeof optsOrMode === "object";
@@ -1079,9 +1407,7 @@
                 }
               : {};
           if (opts.mode === "master" || opts.mode === "atoms") {
-            bankMode = opts.mode;
-            document.getElementById("tabMaster").classList.toggle("active", bankMode === "master");
-            document.getElementById("tabAtoms").classList.toggle("active", bankMode === "atoms");
+            switchMode(opts.mode, false);
           }
           if (opts.cat !== undefined || opts.category !== undefined) {
             const cv = opts.cat !== undefined ? opts.cat : opts.category;
@@ -1152,6 +1478,68 @@
           },
           close: () => switchMode("master", false),
         },
+        skills: {
+          list: window.VFX_SKILLS_1000 || [],
+          classes: window.VFX_SKILL_CLASSES || [],
+          slots: window.VFX_SKILL_SLOTS || [],
+          loadouts: window.VFX_SKILL_LOADOUTS || {},
+          runner: skillRunner,
+          caster: casterChar,
+          dummy: heroChar,
+          open: (classId) => {
+            if (classId) {
+              selectedSkillClass = classId;
+              skillRunner.setClass(classId, 0);
+            }
+            switchMode("skills", false);
+            return skillRunner.getState();
+          },
+          setClass: (classId, loadoutIdx = 0) => {
+            skillRunner.setClass(classId, loadoutIdx);
+            if (bankMode === "skills") {
+              selectedSkillClass = classId;
+              renderTabs();
+              applyFiltersAndRender(true);
+            }
+            return skillRunner.getState();
+          },
+          cast: (idOrKeyOrSlot, opts = { ignoreCooldown: true }) => {
+            const sk = triggerSkill(idOrKeyOrSlot, opts);
+            if (sk && bankMode === "skills") ensureSelectedVisible(false, sk.id);
+            return sk;
+          },
+          castSlot: (slot, opts = { ignoreCooldown: true }) => {
+            if (bankMode !== "skills") switchMode("skills", false);
+            const sk = skillRunner.castSlot(slot, opts);
+            if (sk) updateNowPlayingSkill(sk);
+            return sk;
+          },
+          setAutoCombo: (flag) => {
+            skillRunner.autoCombo = !!flag;
+            if (skillRunner.autoCombo) skillRunner._autoTimer = 0.05;
+            syncSkillDockUI();
+            return skillRunner.autoCombo;
+          },
+          setFilter: (opts = {}) => {
+            if (bankMode !== "skills") switchMode("skills", false);
+            if (opts.cls !== undefined || opts.classId !== undefined) selectedSkillClass = String(opts.cls ?? opts.classId ?? "all");
+            if (opts.slot !== undefined) selectedSkillSlot = String(opts.slot ?? "all");
+            if (opts.castAnim !== undefined) selectedCastAnim = String(opts.castAnim ?? "all");
+            if (opts.search !== undefined) {
+              searchTxt = String(opts.search || "");
+              document.getElementById("inpSearch").value = searchTxt;
+            }
+            renderTabs();
+            applyFiltersAndRender(true);
+            return { total: filteredEntries.length, rendered: viewportEl.children.length };
+          },
+          getState: () => ({
+            mode: bankMode,
+            ...skillRunner.getState(),
+            casterState: casterChar.getState(),
+            dummyState: heroChar.getState(),
+          }),
+        },
       };
 
       renderTabs();
@@ -1167,7 +1555,9 @@
         prev = now; elapsed += dt;
 
         if (scaleKnightMixer) scaleKnightMixer.update(dt);
+        casterChar.update(dt, elapsed);
         heroChar.update(dt, elapsed);
+        skillRunner.update(dt);
         if (autoShow) {
           autoTimer -= dt;
           if (autoTimer <= 0) {

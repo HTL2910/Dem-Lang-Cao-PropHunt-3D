@@ -11,6 +11,16 @@
     HitStagger: "⚔️ Trúng Chém Choáng (HitStagger)",
     WindBlown: "🌪️ Gió Cuốn (WindBlown)",
     Blessed: "✨ Thăng Hoa (Blessed)",
+    CastSlash: "⚔️ Chém Trảm (CastSlash)",
+    CastSpin: "🌀 Toàn Phong Trảm (CastSpin)",
+    CastThrust: "🗡️ Đột Kích Thương (CastThrust)",
+    CastSlam: "💥 Giáng Trọng Kiếm (CastSlam)",
+    CastBeam: "☄️ Bắn Tia Năng Lượng (CastBeam)",
+    CastSummon: "🔮 Triệu Hồi Pháp Trận (CastSummon)",
+    CastNova: "💫 Bùng Nổ Năng Lượng (CastNova)",
+    CastBarrier: "🛡️ Khai Kết Giới (CastBarrier)",
+    CastDash: "💨 Thuấn Bộ Áp Sát (CastDash)",
+    CastUltimate: "🌟 Tối Thượng Tuyệt Kỹ (CastUltimate)",
   };
 
   const STATUS_TINTS = {
@@ -37,6 +47,10 @@
       this.onStateChange = typeof this.opts.onStateChange === "function" ? this.opts.onStateChange : null;
 
       this.enabled = true;
+      this.role = this.opts.role || "hero";
+      this.castTint = 0x4df3d8;
+      this.movePlan = null;
+      this._weaponBone = null;
       this.loaded = false;
       this.state = "Idle";
       this.stateTimer = 0;
@@ -227,12 +241,20 @@
 
         const seenMat = new Set();
         obj.traverse((node) => {
+          if (node.isBone && node.name === "Weapon_R") {
+            this._weaponBone = node;
+          }
           if (node.isMesh && node.material) {
             node.frustumCulled = false;
             const list = Array.isArray(node.material) ? node.material : [node.material];
             for (const m of list) {
               if (seenMat.has(m)) continue;
               seenMat.add(m);
+              if (this.role === "dummy") {
+                if (m.name === "HeroCape" && m.color) m.color.setHex(0x2d1b4e);
+                if (m.name === "EmissiveCore" && m.emissive) m.emissive.setHex(0xff3366);
+                if (m.name === "ArmorDark" && m.color) m.color.setHex(0x161922);
+              }
               if (m.emissive) {
                 this._materials.push(m);
                 this._baseEmissive.push({
@@ -249,7 +271,7 @@
         if (gltf.animations && gltf.animations.length) {
           for (const clip of gltf.animations) {
             const act = this.mixer.clipAction(clip);
-            if (clip.name === "Knockback" || clip.name === "HitStagger") {
+            if (clip.name === "Knockback" || clip.name === "HitStagger" || clip.name.indexOf("Cast") === 0) {
               act.setLoop(THREE.LoopOnce, 1);
               act.clampWhenFinished = true;
             }
@@ -273,7 +295,8 @@
       if (!this.mixer) return;
       const next = this.actions[name] || this.actions.Idle;
       if (!next) return;
-      if (this.activeAction === next && (name !== "Knockback" && name !== "HitStagger")) return;
+      const isOneShot = name === "Knockback" || name === "HitStagger" || name.indexOf("Cast") === 0;
+      if (this.activeAction === next && !isOneShot) return;
       next.reset();
       next.enabled = true;
       next.setEffectiveWeight(1.0);
@@ -282,6 +305,109 @@
         this.activeAction.crossFadeTo(next, Math.max(0.04, fadeSec), false);
       }
       this.activeAction = next;
+    }
+
+    setHome(x, z, yaw, immediate = false) {
+      this.homeX = x;
+      this.homeZ = z;
+      if (yaw !== undefined) this.homeYaw = yaw;
+      if (immediate) {
+        this.curX = this.homeX;
+        this.curY = 0;
+        this.curZ = this.homeZ;
+        this.curYaw = this.homeYaw;
+        this.movePlan = null;
+        this.root.position.set(this.curX, 0, this.curZ);
+        this.root.rotation.y = this.curYaw;
+      }
+    }
+
+    getWeaponWorldPos(outVec) {
+      const target = outVec || new this.THREE.Vector3();
+      if (this._weaponBone) {
+        this.root.updateMatrixWorld(true);
+        this._weaponBone.getWorldPosition(target);
+        target.x += Math.sin(this.curYaw) * 0.45;
+        target.z += Math.cos(this.curYaw) * 0.45;
+        return target;
+      }
+      target.set(
+        this.curX + Math.sin(this.curYaw) * 0.65,
+        this.curY + 1.15,
+        this.curZ + Math.cos(this.curYaw) * 0.65
+      );
+      return target;
+    }
+
+    playCast(opts) {
+      if (!this.enabled) return;
+      const o = opts || {};
+      const anim = o.anim && this.actions[o.anim] ? o.anim : "CastSlash";
+      const durSec = Math.max(0.55, Number(o.durSec || 0.95));
+      this.castTint = o.tintHex !== undefined ? o.tintHex : 0x4df3d8;
+      this.queuedChain = null;
+      this.state = anim;
+      this.stateTimer = durSec;
+      this.flashPulse = 1.0;
+
+      // Orient caster toward target coordinate (hero model faces +Z in local coords)
+      const tx = o.targetX !== undefined ? o.targetX : this.homeX;
+      const tz = o.targetZ !== undefined ? o.targetZ : this.homeZ - 2.6;
+      const dx = tx - this.homeX;
+      const dz = tz - this.homeZ;
+      const dist = Math.hypot(dx, dz) || 1;
+      const dirX = dx / dist;
+      const dirZ = dz / dist;
+      const faceYaw = dist > 0.05 ? Math.atan2(dx, dz) : this.homeYaw;
+      this.curYaw = faceYaw;
+
+      const moveType = o.moveType || "none";
+      const moveDist = Number(o.moveDist || 0);
+      if (moveType !== "none") {
+        let ex = this.homeX;
+        let ez = this.homeZ;
+        let apexY = 0;
+        if (moveType === "lunge") {
+          ex = this.homeX + dirX * Math.min(moveDist, dist * 0.72);
+          ez = this.homeZ + dirZ * Math.min(moveDist, dist * 0.72);
+        } else if (moveType === "dash_through") {
+          const step = Math.max(moveDist, dist + 1.0);
+          ex = this.homeX + dirX * step;
+          ez = this.homeZ + dirZ * step;
+        } else if (moveType === "leap_slam") {
+          ex = this.homeX + dirX * Math.min(moveDist, dist * 0.78);
+          ez = this.homeZ + dirZ * Math.min(moveDist, dist * 0.78);
+          apexY = 1.45;
+        } else if (moveType === "ascend") {
+          ex = this.homeX + dirX * 0.35;
+          ez = this.homeZ + dirZ * 0.35;
+          apexY = 1.25;
+        } else if (moveType === "backstep") {
+          ex = this.homeX - dirX * (moveDist || 1.15);
+          ez = this.homeZ - dirZ * (moveDist || 1.15);
+        }
+        this.movePlan = {
+          type: moveType,
+          duration: durSec,
+          elapsed: 0,
+          startX: this.homeX,
+          startZ: this.homeZ,
+          endX: ex,
+          endZ: ez,
+          apexY,
+        };
+      } else {
+        this.movePlan = null;
+      }
+
+      if (this.loaded) {
+        const clip = this.actions[anim] ? this.actions[anim].getClip() : null;
+        if (clip && this.actions[anim]) {
+          this.actions[anim].setEffectiveTimeScale(clip.duration / durSec);
+        }
+        this._switchAnim(anim, 0.08);
+      }
+      this._emitState();
     }
 
     setEnabled(flag) {
@@ -297,6 +423,7 @@
       this.queuedChain = null;
       this.hitStopTimer = 0;
       this.flashPulse = 0;
+      this.movePlan = null;
       this.curX = this.homeX;
       this.curY = 0;
       this.curZ = this.homeZ;
@@ -459,15 +586,45 @@
             this.triggerReaction(next.name, this.curX, this.curZ, next.dur);
           } else {
             this.state = "Idle";
+            this.movePlan = null;
             this._switchAnim("Idle", 0.24);
             this._emitState();
           }
         }
       }
 
-      // Physics & home return damping
-      this.curX += this.velX * dt;
-      this.curZ += this.velZ * dt;
+      // Physics, skill kinematics & home return damping
+      let jy = 0;
+      if (this.state.indexOf("Cast") === 0 && this.movePlan) {
+        const mp = this.movePlan;
+        mp.elapsed = Math.min(mp.duration, mp.elapsed + dt);
+        const p = mp.duration > 0 ? mp.elapsed / mp.duration : 1;
+        if (mp.type === "lunge" || mp.type === "backstep") {
+          const arc = Math.sin(p * Math.PI);
+          this.curX = mp.startX + (mp.endX - mp.startX) * arc;
+          this.curZ = mp.startZ + (mp.endZ - mp.startZ) * arc;
+        } else if (mp.type === "dash_through") {
+          const s = p < 0.72 ? Math.min(1, p / 0.45) : Math.max(0, 1 - (p - 0.72) / 0.28);
+          const ease = s * s * (3 - 2 * s);
+          this.curX = mp.startX + (mp.endX - mp.startX) * ease;
+          this.curZ = mp.startZ + (mp.endZ - mp.startZ) * ease;
+        } else if (mp.type === "leap_slam") {
+          const rush = Math.min(1, p / 0.65);
+          const ret = p > 0.78 ? (p - 0.78) / 0.22 : 0;
+          const blend = rush * (1 - ret);
+          this.curX = mp.startX + (mp.endX - mp.startX) * blend;
+          this.curZ = mp.startZ + (mp.endZ - mp.startZ) * blend;
+          jy = p < 0.68 ? Math.sin((p / 0.68) * Math.PI) * mp.apexY : 0;
+        } else if (mp.type === "ascend") {
+          const bell = Math.sin(p * Math.PI);
+          this.curX = mp.startX + (mp.endX - mp.startX) * bell;
+          this.curZ = mp.startZ + (mp.endZ - mp.startZ) * bell;
+          jy = bell * mp.apexY;
+        }
+      } else {
+        this.curX += this.velX * dt;
+        this.curZ += this.velZ * dt;
+      }
       this.velX *= Math.pow(0.06, dt);
       this.velZ *= Math.pow(0.06, dt);
 
@@ -482,7 +639,7 @@
         this.curYaw += diff * k;
       }
 
-      let jx = 0, jy = 0, jz = 0;
+      let jx = 0, jz = 0;
       if (this.state === "Electrocuted") {
         jx = (Math.random() - 0.5) * 0.14;
         jz = (Math.random() - 0.5) * 0.14;
@@ -517,6 +674,8 @@
             this._applyEmissive(0xff5a12, 0.28 + 0.18 * Math.sin(elapsed * 22.0));
           } else if (this.state === "Idle") {
             this._applyEmissive(0x000000, 0);
+          } else if (this.state.indexOf("Cast") === 0) {
+            this._applyEmissive(this.castTint, 0.24 + 0.16 * this.flashPulse);
           } else {
             const st = STATUS_TINTS[this.state] || STATUS_TINTS.HitStagger;
             this._applyEmissive(st.hex, st.boost * (0.55 + 0.45 * this.flashPulse));
