@@ -21,6 +21,12 @@
     CastBarrier: "🛡️ Khai Kết Giới (CastBarrier)",
     CastDash: "💨 Thuấn Bộ Áp Sát (CastDash)",
     CastUltimate: "🌟 Tối Thượng Tuyệt Kỹ (CastUltimate)",
+    CastZigZagDash: "⚡ Lướt Chém Chữ Z (CastZigZagDash)",
+    CastSkyPlunge: "☄️ Bay Lên Đâm Xuống (CastSkyPlunge)",
+    CastAirCombo: "🦅 Liên Hoàn Trên Không (CastAirCombo)",
+    CastBlinkStrike: "👤 Biến Ảnh Sau Lưng (CastBlinkStrike)",
+    CastRisingDragon: "🐉 Thăng Long Toàn Phong (CastRisingDragon)",
+    CastMeteorBarrage: "🌪️ Loạn Trảm Tứ Phương (CastMeteorBarrage)",
   };
 
   const STATUS_TINTS = {
@@ -62,7 +68,13 @@
       this.curYaw = this.homeYaw;
       this.velX = 0;
       this.velZ = 0;
+      this.airY = 0;
+      this.velY = 0;
+      this.airGravity = 20.0;
+      this.airPitch = 0;
       this.flashPulse = 0;
+      this._tmpBoneQ = new THREE.Quaternion();
+      this._tmpDir = new THREE.Vector3();
 
       this.root = new THREE.Group();
       this.root.position.set(this.homeX, 0, this.homeZ);
@@ -316,10 +328,53 @@
         this.curY = 0;
         this.curZ = this.homeZ;
         this.curYaw = this.homeYaw;
+        this.airY = 0;
+        this.velY = 0;
+        this.airPitch = 0;
         this.movePlan = null;
         this.root.position.set(this.curX, 0, this.curZ);
         this.root.rotation.y = this.curYaw;
+        this.modelRoot.rotation.x = 0;
       }
+    }
+
+    getWeaponSegmentWorld(hiltOut, tipOut) {
+      const h = hiltOut || new this.THREE.Vector3();
+      const t = tipOut || new this.THREE.Vector3();
+      if (this._weaponBone) {
+        this.root.updateMatrixWorld(true);
+        this._weaponBone.getWorldPosition(h);
+        this._weaponBone.getWorldQuaternion(this._tmpBoneQ);
+        this._tmpDir.set(0, 1, 0).applyQuaternion(this._tmpBoneQ).normalize();
+        t.copy(h).addScaledVector(this._tmpDir, 0.94);
+        return { hilt: h, tip: t };
+      }
+      const sy = Math.sin(this.curYaw);
+      const cy = Math.cos(this.curYaw);
+      h.set(this.curX + sy * 0.45, this.curY + this.airY + 1.05, this.curZ + cy * 0.45);
+      t.set(h.x + sy * 0.85, h.y + 0.35, h.z + cy * 0.85);
+      return { hilt: h, tip: t };
+    }
+
+    applyHitStop(sec = 0.055) {
+      if (!this.enabled) return;
+      this.hitStopTimer = Math.max(this.hitStopTimer, Number(sec || 0.055));
+    }
+
+    launchAirborne(upVel = 6.8, pushVel = 3.6, fromX = 0, fromZ = 0, duration = 1.45) {
+      if (!this.enabled) return;
+      if (this.airY > 0.16) {
+        this.velY = Math.max(this.velY, upVel * 0.68);
+      } else {
+        this.velY = upVel;
+      }
+      this.airPitch = -0.34;
+      const dx = this.curX - fromX;
+      const dz = this.curZ - fromZ;
+      const d = Math.hypot(dx, dz) || 1;
+      this.velX = (dx / d) * pushVel;
+      this.velZ = (dz / d) * pushVel;
+      this.triggerReaction("Knockback", fromX, fromZ, duration);
     }
 
     getWeaponWorldPos(outVec) {
@@ -385,6 +440,27 @@
         } else if (moveType === "backstep") {
           ex = this.homeX - dirX * (moveDist || 1.15);
           ez = this.homeZ - dirZ * (moveDist || 1.15);
+        } else if (moveType === "sky_plunge") {
+          ex = tx - dirX * 0.45;
+          ez = tz - dirZ * 0.45;
+          apexY = 3.75;
+        } else if (moveType === "air_combo") {
+          ex = tx - dirX * 0.95;
+          ez = tz - dirZ * 0.95;
+          apexY = 2.25;
+        } else if (moveType === "rising_spiral") {
+          ex = tx - dirX * 0.65;
+          ez = tz - dirZ * 0.65;
+          apexY = 2.45;
+        } else if (moveType === "blink_behind") {
+          ex = tx + dirX * 1.55;
+          ez = tz + dirZ * 1.55;
+        } else if (moveType === "zigzag_dash") {
+          ex = tx + dirX * 0.75;
+          ez = tz + dirZ * 0.75;
+        } else if (moveType === "omni_barrage") {
+          ex = tx;
+          ez = tz;
         }
         this.movePlan = {
           type: moveType,
@@ -394,6 +470,14 @@
           startZ: this.homeZ,
           endX: ex,
           endZ: ez,
+          tx,
+          tz,
+          dirX,
+          dirZ,
+          perpX: -dirZ,
+          perpZ: dirX,
+          dist,
+          faceYaw,
           apexY,
         };
       } else {
@@ -430,8 +514,12 @@
       this.curYaw = this.homeYaw;
       this.velX = 0;
       this.velZ = 0;
+      this.airY = 0;
+      this.velY = 0;
+      this.airPitch = 0;
       this.root.position.set(this.homeX, 0, this.homeZ);
       this.root.rotation.y = this.homeYaw;
+      this.modelRoot.rotation.x = 0;
       this._iceMesh.visible = false;
       for (const a of this._elecArcs) a.mesh.visible = false;
       this._applyEmissive(0x000000, 0);
@@ -620,10 +708,119 @@
           this.curX = mp.startX + (mp.endX - mp.startX) * bell;
           this.curZ = mp.startZ + (mp.endZ - mp.startZ) * bell;
           jy = bell * mp.apexY;
+        } else if (mp.type === "sky_plunge") {
+          const rush = Math.min(1.0, p / 0.30);
+          const ret = p > 0.80 ? (p - 0.80) / 0.20 : 0.0;
+          const blend = rush * (1.0 - ret);
+          this.curX = mp.startX + (mp.endX - mp.startX) * blend;
+          this.curZ = mp.startZ + (mp.endZ - mp.startZ) * blend;
+          if (p < 0.28) {
+            jy = Math.sin((p / 0.28) * Math.PI * 0.5) * mp.apexY;
+          } else if (p < 0.52) {
+            jy = mp.apexY + Math.sin((p - 0.28) * 18.0) * 0.08;
+          } else if (p < 0.66) {
+            const k = (p - 0.52) / 0.14;
+            jy = mp.apexY * (1.0 - k * k);
+          } else {
+            jy = 0;
+          }
+          this.curYaw = Math.atan2(mp.tx - this.curX, mp.tz - this.curZ);
+        } else if (mp.type === "air_combo") {
+          const rush = Math.min(1.0, p / 0.22);
+          const ret = p > 0.82 ? (p - 0.82) / 0.18 : 0.0;
+          const blend = rush * (1.0 - ret);
+          const side = Math.sin(p * Math.PI * 3.0) * 0.38 * blend;
+          this.curX = mp.startX + (mp.endX - mp.startX) * blend + mp.perpX * side;
+          this.curZ = mp.startZ + (mp.endZ - mp.startZ) * blend + mp.perpZ * side;
+          if (p < 0.22) jy = (p / 0.22) * mp.apexY;
+          else if (p < 0.74) jy = mp.apexY + Math.sin(p * Math.PI * 6.0) * 0.16;
+          else if (p < 0.88) jy = mp.apexY * Math.max(0, 1.0 - (p - 0.74) / 0.14);
+          else jy = 0;
+          this.curYaw = Math.atan2(mp.tx - this.curX, mp.tz - this.curZ);
+        } else if (mp.type === "rising_spiral") {
+          const rush = Math.min(1.0, p / 0.45);
+          const ret = p > 0.75 ? (p - 0.75) / 0.25 : 0.0;
+          const blend = rush * (1.0 - ret);
+          const rad = (1.0 - ret) * 0.45 * Math.sin(p * Math.PI * 2.0);
+          this.curX = mp.startX + (mp.endX - mp.startX) * blend + mp.perpX * rad;
+          this.curZ = mp.startZ + (mp.endZ - mp.startZ) * blend + mp.perpZ * rad;
+          jy = p < 0.65 ? Math.sin((p / 0.65) * Math.PI * 0.5) * mp.apexY : mp.apexY * Math.max(0, 1.0 - (p - 0.65) / 0.30);
+          this.curYaw = Math.atan2(mp.tx - this.curX, mp.tz - this.curZ);
+        } else if (mp.type === "blink_behind") {
+          if (p < 0.24) {
+            const k = p / 0.24;
+            this.curX = mp.startX - mp.dirX * 0.45 * k;
+            this.curZ = mp.startZ - mp.dirZ * 0.45 * k;
+            this.curYaw = mp.faceYaw;
+          } else if (p < 0.76) {
+            this.curX = mp.endX;
+            this.curZ = mp.endZ;
+            this.curYaw = Math.atan2(mp.tx - this.curX, mp.tz - this.curZ);
+          } else {
+            const k = (p - 0.76) / 0.24;
+            this.curX = mp.endX + (mp.startX - mp.endX) * k;
+            this.curZ = mp.endZ + (mp.startZ - mp.endZ) * k;
+            this.curYaw = mp.faceYaw;
+          }
+        } else if (mp.type === "zigzag_dash") {
+          const midX = (mp.startX + mp.tx) * 0.5;
+          const midZ = (mp.startZ + mp.tz) * 0.5;
+          const wp1X = midX + mp.perpX * 1.95;
+          const wp1Z = midZ + mp.perpZ * 1.95;
+          const wp2X = mp.tx - mp.dirX * 0.25 - mp.perpX * 1.95;
+          const wp2Z = mp.tz - mp.dirZ * 0.25 - mp.perpZ * 1.95;
+          const wp3X = mp.tx + mp.dirX * 0.85;
+          const wp3Z = mp.tz + mp.dirZ * 0.85;
+          let ax = mp.startX, az = mp.startZ, bx = wp1X, bz = wp1Z, segT = 0;
+          if (p < 0.28) {
+            segT = p / 0.28;
+          } else if (p < 0.58) {
+            ax = wp1X; az = wp1Z; bx = wp2X; bz = wp2Z; segT = (p - 0.28) / 0.30;
+          } else if (p < 0.82) {
+            ax = wp2X; az = wp2Z; bx = wp3X; bz = wp3Z; segT = (p - 0.58) / 0.24;
+          } else {
+            ax = wp3X; az = wp3Z; bx = mp.startX; bz = mp.startZ; segT = (p - 0.82) / 0.18;
+          }
+          const smooth = segT * segT * (3 - 2 * segT);
+          this.curX = ax + (bx - ax) * smooth;
+          this.curZ = az + (bz - az) * smooth;
+          if (Math.hypot(bx - ax, bz - az) > 0.05) {
+            this.curYaw = Math.atan2(bx - ax, bz - az);
+          }
+        } else if (mp.type === "omni_barrage") {
+          if (p < 0.82) {
+            const u = p / 0.82;
+            const ang = mp.faceYaw + Math.PI - 2.1 + u * 4.2;
+            const r = 1.65;
+            this.curX = mp.tx + Math.sin(ang) * r;
+            this.curZ = mp.tz + Math.cos(ang) * r;
+            jy = Math.sin(u * Math.PI * 3.0) * 0.45;
+            this.curYaw = Math.atan2(mp.tx - this.curX, mp.tz - this.curZ);
+          } else {
+            const k = (p - 0.82) / 0.18;
+            const ang = mp.faceYaw + Math.PI + 2.1;
+            const lx = mp.tx + Math.sin(ang) * 1.65;
+            const lz = mp.tz + Math.cos(ang) * 1.65;
+            this.curX = lx + (mp.startX - lx) * k;
+            this.curZ = lz + (mp.startZ - lz) * k;
+            this.curYaw = mp.faceYaw;
+          }
         }
       } else {
         this.curX += this.velX * dt;
         this.curZ += this.velZ * dt;
+        if (this.role === "dummy") {
+          const ox = this.curX - this.homeX;
+          const oz = this.curZ - this.homeZ;
+          const dist = Math.hypot(ox, oz);
+          if (dist > 2.35) {
+            const s = 2.35 / dist;
+            this.curX = this.homeX + ox * s;
+            this.curZ = this.homeZ + oz * s;
+            this.velX *= 0.25;
+            this.velZ *= 0.25;
+          }
+        }
       }
       this.velX *= Math.pow(0.06, dt);
       this.velZ *= Math.pow(0.06, dt);
@@ -683,9 +880,25 @@
         }
       }
 
+      if (this.airY > 0 || this.velY !== 0) {
+        this.velY -= this.airGravity * dt;
+        this.airY += this.velY * dt;
+        if (this.airY <= 0) {
+          if (this.velY < -4.2) {
+            this.airY = 0;
+            this.velY = -this.velY * 0.24;
+          } else {
+            this.airY = 0;
+            this.velY = 0;
+          }
+        }
+      }
+      this.airPitch *= Math.pow(this.airY > 0.05 ? 0.35 : 0.008, dt);
+
       this.curY += (jy - this.curY) * Math.min(1.0, dt * 14.0);
-      this.root.position.set(this.curX + jx, this.curY, this.curZ + jz);
+      this.root.position.set(this.curX + jx, this.curY + this.airY, this.curZ + jz);
       this.root.rotation.y = this.curYaw;
+      this.modelRoot.rotation.x = this.airPitch;
     }
 
     getState() {
@@ -693,6 +906,10 @@
         loaded: this.loaded,
         enabled: this.enabled,
         state: this.state,
+        curX: +this.curX.toFixed(2),
+        curY: +this.curY.toFixed(2),
+        curZ: +this.curZ.toFixed(2),
+        airY: +this.airY.toFixed(2),
         label: REACTION_LABELS[this.state] || this.state,
         animations: this.animNames.slice(),
       };
