@@ -111,7 +111,7 @@
     .vfx-item.selected { border-color: var(--cyan); background: rgba(77,243,216,0.12); }
     .vfx-id {
       font-size: 10px; font-weight: 800; color: var(--gold);
-      min-width: 58px; width: 58px; flex-shrink: 0;
+      min-width: 64px; width: 64px; flex-shrink: 0;
       font-variant-numeric: tabular-nums; white-space: nowrap;
     }
     .vfx-meta { flex: 1; min-width: 0; }
@@ -161,6 +161,46 @@
       font-size: 10.5px; font-weight: 900; color: var(--gold); padding: 4px 8px; border-radius: 6px;
       background: rgba(255,184,77,0.14); border: 1px solid rgba(255,184,77,0.4); white-space: nowrap;
     }
+    .dummy-hud {
+      position: fixed; z-index: 22; pointer-events: none; width: 178px;
+      padding: 6px 8px; border-radius: 7px; transform: translate(-50%, -100%);
+      background: rgba(6,10,22,0.88); border: 1px solid rgba(255,94,126,0.58);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.72); transition: border-color 0.15s;
+    }
+    .dummy-hud.broken { border-color: #facc15; box-shadow: 0 0 18px rgba(250,204,21,0.45); }
+    .dummy-hud-top { display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; font-weight: 800; color: #fda4af; margin-bottom: 3px; }
+    .dummy-hp-track { position: relative; height: 7px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; margin-bottom: 3px; }
+    .dummy-hp-lag { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: rgba(253,224,71,0.85); transition: width 0.08s linear; }
+    .dummy-hp-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: linear-gradient(90deg, #e11d48, #fb7185); }
+    .dummy-poise-track { height: 4px; border-radius: 3px; background: rgba(255,255,255,0.10); overflow: hidden; }
+    .dummy-poise-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); }
+    .dummy-debuffs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+    .dummy-debuff { font-size: 8.5px; font-weight: 800; padding: 1px 4px; border-radius: 3px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); }
+    .dmg-float-layer { position: fixed; inset: 0; z-index: 21; pointer-events: none; overflow: hidden; }
+    .dmg-pop {
+      position: fixed; transform: translate(-50%, -50%); font-weight: 900; font-size: 16px;
+      color: #f8fafc; text-shadow: 0 2px 8px rgba(0,0,0,0.9), 0 0 10px rgba(77,243,216,0.5);
+      animation: dmgFloatUp 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .dmg-pop.crit { font-size: 23px; color: #fde047; text-shadow: 0 2px 10px rgba(0,0,0,0.95), 0 0 16px rgba(251,146,60,0.85); }
+    .dmg-pop.break { font-size: 20px; color: #38bdf8; letter-spacing: 0.04em; text-shadow: 0 2px 12px rgba(0,0,0,0.95), 0 0 18px rgba(56,189,248,0.9); }
+    .dmg-pop.ko { font-size: 26px; color: #fb7185; letter-spacing: 0.05em; text-shadow: 0 2px 12px rgba(0,0,0,0.95), 0 0 20px rgba(225,29,72,0.95); }
+    @keyframes dmgFloatUp {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(1.45); }
+      14% { opacity: 1; transform: translate(-50%, -55%) scale(1.0); }
+      75% { opacity: 1; transform: translate(-50%, -105%) scale(0.96); }
+      100% { opacity: 0; transform: translate(-50%, -135%) scale(0.88); }
+    }
+    .ult-banner {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 26; pointer-events: none;
+      padding: 7px 18px; border-radius: 8px; text-align: center;
+      background: linear-gradient(90deg, rgba(15,23,42,0.0), rgba(15,23,42,0.92) 18%, rgba(15,23,42,0.92) 82%, rgba(15,23,42,0.0));
+      border-top: 1px solid rgba(255,184,77,0.75); border-bottom: 1px solid rgba(77,243,216,0.75);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+    }
+    .ult-banner-tag { font-size: 9.5px; font-weight: 900; letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; }
+    .ult-banner-title { font-size: 15px; font-weight: 900; color: #fff; text-shadow: 0 0 14px rgba(255,184,77,0.75); }
     .glsl-param {
       display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); white-space: nowrap;
     }
@@ -183,7 +223,7 @@
     }
 
     .now-playing {
-      position: fixed; top: 64px; right: 14px; z-index: 20; max-width: 370px;
+      position: fixed; top: 64px; right: 14px; z-index: 20; max-width: 325px;
       padding: 10px 14px; border-radius: 9px;
       background: var(--panel); border: 1px solid var(--border);
     }
@@ -272,15 +312,16 @@
     <div class="mode-switch">
       <button class="mode-tab active" id="tabMaster">✨ 3,000 Master</button>
       <button class="mode-tab" id="tabAtoms">🧬 10,000 Atoms</button>
-      <button class="mode-tab" id="tabSkills">⚔️ 1,000 Skills</button>
+      <button class="mode-tab" id="tabSkills">⚔️ 10,000 Skills</button>
       <button class="mode-tab" id="tabGlsl">🎨 40 GLSL</button>
     </div>
-    <div class="search-row"><input type="text" id="inpSearch" placeholder="Tìm tên, key hoặc mã (#3000, #A10000, #S1000)..." /></div>
+    <div class="search-row"><input type="text" id="inpSearch" placeholder="Tìm tên, key hoặc mã (#3000, #A10000, #S10000)..." /></div>
     <div class="cat-tabs" id="catTabs"></div>
     <div class="filter-row">
       <select class="filter-select" id="selPalette" aria-label="Palette filter"></select>
       <select class="filter-select" id="selModifier" aria-label="Modifier filter"></select>
     </div>
+    <select class="filter-select hidden" id="selSkillAspect" aria-label="Skill Aspect filter"></select>
     <div class="list-count" id="listCount"><span>3000 / 3000 Master VFX</span><span>Mỗi VFX = 4–8 Atoms</span></div>
     <div class="vfx-list" id="vfxList">
       <div class="vfx-spacer" id="vfxSpacer">
@@ -331,6 +372,26 @@
     <button class="dock-btn" id="btnClearSkills">🧹 Xóa</button>
   </div>
 
+  <div class="dummy-hud hidden" id="dummyHud">
+    <div class="dummy-hud-top">
+      <span id="dummyLabel">🎯 ĐỐI THỦ (DUMMY)</span>
+      <span id="dummyHpTxt">100,000 / 100,000</span>
+    </div>
+    <div class="dummy-hp-track">
+      <div class="dummy-hp-lag" id="dummyHpLag"></div>
+      <div class="dummy-hp-fill" id="dummyHpFill"></div>
+    </div>
+    <div class="dummy-poise-track">
+      <div class="dummy-poise-fill" id="dummyPoiseFill"></div>
+    </div>
+    <div class="dummy-debuffs" id="dummyDebuffs"></div>
+  </div>
+  <div class="dmg-float-layer" id="dmgFloatLayer"></div>
+  <div class="ult-banner hidden" id="ultBanner">
+    <div class="ult-banner-tag" id="ultBannerTag">ULTIMATE • OMEGA</div>
+    <div class="ult-banner-title" id="ultBannerTitle">—</div>
+  </div>
+
   <div class="glsl-modal hidden" id="glslModal">
     <div class="glsl-modal-card">
       <div class="glsl-modal-head">
@@ -352,6 +413,7 @@
   <script src="./js/vfx100.js"></script>
   <script src="./js/vfx_character.js"></script>
   <script src="./js/vfx_skills_1000.js"></script>
+  <script src="./js/vfx_skill_combat_fx.js"></script>
   <script src="./js/vfx_skill_runner.js"></script>
   <script src="./js/glsl_studies_catalog.js"></script>
   <script src="./js/glsl_studies_runner.js"></script>
@@ -504,6 +566,7 @@
         onShake: (mag, dur) => { shakeMag = Math.max(shakeMag, mag); shakeTime = Math.max(shakeTime, dur || 0.3); },
         onChroma: (mag) => composer.pulseChroma(mag),
       });
+      const combatFx = new window.VFXSkillCombatFX(scene, THREE);
       const glslRunner = new window.GLSLStudiesRunner(THREE);
       camera.position.set(10, 9.5, 19);
       camera.lookAt(0, 3.2, 0);
@@ -526,6 +589,7 @@
       let selectedSkillClass = "all";
       let selectedSkillSlot = "all";
       let selectedCastAnim = "all";
+      let selectedSkillAspect = "all";
       let selectedGlslCat = "all";
       let selectedPalette = "all"; // "all" | 0..19
       let selectedModifier = "all"; // "all" | 0..4
@@ -572,12 +636,12 @@
         hay: `${a.id} ${a.code} ${a.key} ${a.name} ${a.family} ${a.familyLabel} ${a.palette} ${a.paletteLabel} ${a.modifier} ${a.modifierLabel}`.toLowerCase(),
       }));
 
-      const SKILL_INDEX = (window.VFX_SKILLS_1000 || []).map((sk) => ({
+      const SKILL_INDEX = (window.VFX_SKILLS_10000 || window.VFX_SKILLS_1000 || []).map((sk) => ({
         item: sk,
         id: sk.id,
         code: sk.code,
         hex: sk.color || "#4df3d8",
-        hay: `${sk.id} ${sk.code} ${sk.key} ${sk.name} ${sk.classId} ${sk.classShort} ${sk.slot} ${sk.castAnim} ${sk.moveType} ${sk.desc}`.toLowerCase(),
+        hay: `${sk.id} ${sk.code} #S${String(sk.id).padStart(4, "0")} ${sk.key} ${sk.name} ${sk.classId} ${sk.classShort} ${sk.aspectId || ""} ${sk.aspectShort || ""} ${sk.slot} ${sk.castAnim} ${sk.moveType} ${sk.desc}`.toLowerCase(),
       }));
 
       const GLSL_BY_ID = Object.create(null);
@@ -669,6 +733,7 @@
       const glslDock = document.getElementById("glslDock");
       const skillDock = document.getElementById("skillDock");
       const selSkillClass = document.getElementById("selSkillClass");
+      const selSkillAspect = document.getElementById("selSkillAspect");
       const skillComboBadge = document.getElementById("skillComboBadge");
       const glslModal = document.getElementById("glslModal");
       const glslModalTitle = document.getElementById("glslModalTitle");
@@ -679,10 +744,17 @@
           (c) => `<option value="${c.id}">${escHtml(c.label)}</option>`
         ).join("");
       }
+      if (selSkillAspect && window.VFX_SKILL_ASPECTS) {
+        selSkillAspect.innerHTML =
+          `<option value="all">🌟 Cảnh Giới: Tất cả (${window.VFX_SKILL_ASPECTS.length} · ${SKILL_INDEX.length.toLocaleString()})</option>` +
+          window.VFX_SKILL_ASPECTS.map((a) => `<option value="${a.id}">${escHtml(a.label)}</option>`).join("");
+      }
 
       const CAST_ANIM_OPTS = [
         "CastSlash", "CastSpin", "CastThrust", "CastSlam", "CastBeam",
         "CastSummon", "CastNova", "CastBarrier", "CastDash", "CastUltimate",
+        "CastZigZagDash", "CastSkyPlunge", "CastAirCombo", "CastBlinkStrike",
+        "CastRisingDragon", "CastMeteorBarrage",
       ];
       let dropdownModeLoaded = "";
       function syncFilterDropdowns() {
@@ -694,7 +766,7 @@
               `<option value="all">🎯 Slot: Tất cả (Q-F)</option>` +
               (window.VFX_SKILL_SLOTS || []).map((s) => `<option value="${s.slot}">${escHtml(s.label)}</option>`).join("");
             selModifier.innerHTML =
-              `<option value="all">⚔️ Động tác: Tất cả (10)</option>` +
+              `<option value="all">⚔️ Động tác: Tất cả (${CAST_ANIM_OPTS.length})</option>` +
               CAST_ANIM_OPTS.map((a) => `<option value="${a}">${a}</option>`).join("");
           } else {
             selPalette.innerHTML =
@@ -705,11 +777,13 @@
               window.VFX_ATOM_MODIFIERS.map((m) => `<option value="${m.idx}">${escHtml(m.label)} (${escHtml(m.short)})</option>`).join("");
           }
         }
+        if (selSkillAspect) selSkillAspect.classList.toggle("hidden", want !== "skills");
         if (want === "skills") {
           selPalette.disabled = false;
           selModifier.disabled = false;
           selPalette.value = String(selectedSkillSlot);
           selModifier.value = String(selectedCastAnim);
+          if (selSkillAspect) selSkillAspect.value = String(selectedSkillAspect);
           selModifier.title = "Lọc theo hoạt ảnh tung chiêu (Cast*)";
         } else {
           selPalette.disabled = (bankMode === "glsl");
@@ -722,9 +796,85 @@
         }
       }
 
+      const dummyHudEl = document.getElementById("dummyHud");
+      const dummyLabelEl = document.getElementById("dummyLabel");
+      const dummyHpTxtEl = document.getElementById("dummyHpTxt");
+      const dummyHpFillEl = document.getElementById("dummyHpFill");
+      const dummyHpLagEl = document.getElementById("dummyHpLag");
+      const dummyPoiseFillEl = document.getElementById("dummyPoiseFill");
+      const dummyDebuffsEl = document.getElementById("dummyDebuffs");
+      const dmgFloatLayerEl = document.getElementById("dmgFloatLayer");
+      const ultBannerEl = document.getElementById("ultBanner");
+      const ultBannerTagEl = document.getElementById("ultBannerTag");
+      const ultBannerTitleEl = document.getElementById("ultBannerTitle");
+      let ultBannerTimer = 0;
+      const _projVec = new THREE.Vector3();
+
+      function projectToScreen(wx, wy, wz) {
+        _projVec.set(wx, wy, wz).project(camera);
+        return {
+          x: (_projVec.x * 0.5 + 0.5) * window.innerWidth,
+          y: (-_projVec.y * 0.5 + 0.5) * window.innerHeight,
+          visible: _projVec.z >= -1 && _projVec.z <= 1,
+        };
+      }
+
+      function spawnDmgPopup(wx, wy, wz, text, kind = "") {
+        if (!dmgFloatLayerEl || bankMode !== "skills") return;
+        const sc = projectToScreen(wx, wy, wz);
+        if (!sc.visible) return;
+        while (dmgFloatLayerEl.children.length >= 22) {
+          dmgFloatLayerEl.removeChild(dmgFloatLayerEl.firstChild);
+        }
+        const el = document.createElement("div");
+        el.className = "dmg-pop" + (kind ? " " + kind : "");
+        const stackIdx = dmgFloatLayerEl.children.length;
+        const jx = ((stackIdx % 3) - 1) * 34 + (Math.random() - 0.5) * 18;
+        const jy = -(stackIdx % 4) * 22 + (Math.random() - 0.5) * 8;
+        el.style.left = Math.round(Math.max(80, Math.min(window.innerWidth - 360, sc.x + jx))) + "px";
+        el.style.top = Math.round(Math.max(100, Math.min(window.innerHeight - 110, sc.y + jy))) + "px";
+        el.textContent = text;
+        dmgFloatLayerEl.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 950);
+      }
+
+      function handleCombatEvent(ev) {
+        if (!ev) return;
+        if (ev.camPunch) {
+          camPunch = Math.min(2.6, camPunch + ev.camPunch);
+        }
+        if (ev.type === "hit") {
+          const prefix = ev.isCrit ? "CRIT " : "";
+          spawnDmgPopup(ev.x, ev.y + 0.3, ev.z, prefix + ev.dmg.toLocaleString("en-US") + (ev.isCrit ? "!" : ""), ev.isCrit ? "crit" : "");
+          if (ev.isFinisher || ev.slot === "F" || ev.guardBrokeNow) {
+            shakeMag = Math.max(shakeMag, ev.slot === "F" ? 0.55 : 0.34);
+            shakeTime = Math.max(shakeTime, 0.24);
+            composer.pulseChroma(ev.slot === "F" ? 1.15 : 0.72);
+          }
+        } else if (ev.type === "poiseBreak") {
+          spawnDmgPopup(ev.x, ev.y + 0.65, ev.z, "💥 PHÁ GIÁP! (GUARD BREAK)", "break");
+          shakeMag = Math.max(shakeMag, 0.52);
+          shakeTime = Math.max(shakeTime, 0.28);
+        } else if (ev.type === "ko") {
+          spawnDmgPopup(ev.x, ev.y + 0.85, ev.z, `☠️ K.O.! ×${ev.koCount}`, "ko");
+          shakeMag = Math.max(shakeMag, 0.72);
+          shakeTime = Math.max(shakeTime, 0.36);
+          composer.pulseChroma(1.35);
+        } else if (ev.type === "ultBanner" && ultBannerEl) {
+          if (ultBannerTagEl) ultBannerTagEl.textContent = `${ev.code} • ${String(ev.aspectLabel || "OMEGA").toUpperCase()} ULTIMATE`;
+          if (ultBannerTitleEl) ultBannerTitleEl.textContent = ev.title || "TỐI THƯỢNG";
+          ultBannerEl.classList.remove("hidden");
+          ultBannerTimer = 1.25;
+        }
+      }
+
       let skillRunner = null;
       skillRunner = new window.VFXSkillRunner(engine, casterChar, heroChar, {
+        combatFx,
         onChange: (st) => syncSkillDockUI(st),
+        onCombatEvent: handleCombatEvent,
       });
 
       function syncSkillDockUI(st) {
@@ -888,7 +1038,7 @@
 
       function updateNowPlayingSkill(sk) {
         selectedSkill = sk;
-        npTag.textContent = `SKILL ${sk.code} • ${sk.classShort.toUpperCase()} [${sk.slot}] • ${sk.castAnim.toUpperCase()}`;
+        npTag.textContent = `SKILL ${sk.code} • ${(sk.aspectShort || "Origin").toUpperCase()} • ${sk.classShort.toUpperCase()} [${sk.slot}] • ${sk.castAnim.toUpperCase()}`;
         npTitle.textContent = sk.name;
         npDesc.textContent = sk.desc;
         const chips = [sk.chargeAtom, sk.impactAtom];
@@ -938,13 +1088,22 @@
         if (isGlsl) {
           skillRunner.autoCombo = false;
           skillRunner.clearPending();
+          combatFx.clear();
           casterChar.setEnabled(false);
+          if (dummyHudEl) dummyHudEl.classList.add("hidden");
+          if (ultBannerEl) ultBannerEl.classList.add("hidden");
+          camTargetDist = 22.5;
+          camTargetPitch = 0.34;
+          camTargetLookY = 3.2;
           if (shouldTriggerStudy) openStudy(selectedStudy ? selectedStudy.id : 1);
         } else {
           glslRunner.close();
           if (isSkills) {
             autoShow = false;
             document.getElementById("btnAutoShow").classList.remove("active");
+            camTargetDist = 16.2;
+            camTargetPitch = 0.27;
+            camTargetLookY = 1.95;
             const showChars = btnChar.classList.contains("active");
             casterChar.setHome(-1.75, 0.90, 2.04, true);
             casterChar.setEnabled(showChars);
@@ -960,7 +1119,13 @@
           } else {
             skillRunner.autoCombo = false;
             skillRunner.clearPending();
+            combatFx.clear();
             casterChar.setEnabled(false);
+            if (dummyHudEl) dummyHudEl.classList.add("hidden");
+            if (ultBannerEl) ultBannerEl.classList.add("hidden");
+            camTargetDist = 22.5;
+            camTargetPitch = 0.34;
+            camTargetLookY = 3.2;
             const showChars = btnChar.classList.contains("active");
             heroChar.setHome(0.0, 0.35, 0.36, true);
             heroChar.setEnabled(showChars);
@@ -1043,16 +1208,18 @@
           const filterCls = selectedSkillClass !== "all";
           const filterSlot = selectedSkillSlot !== "all";
           const filterAnim = selectedCastAnim !== "all";
+          const filterAsp = selectedSkillAspect !== "all";
           for (let i = 0; i < SKILL_INDEX.length; i++) {
             const e = SKILL_INDEX[i];
             const sk = e.item;
             if (filterCls && sk.classId !== selectedSkillClass) continue;
             if (filterSlot && sk.slot !== selectedSkillSlot) continue;
             if (filterAnim && sk.castAnim !== selectedCastAnim) continue;
+            if (filterAsp && sk.aspectId !== selectedSkillAspect) continue;
             if (q && e.hay.indexOf(q) === -1) continue;
             out.push(e);
           }
-          listCount.innerHTML = `<span>${out.length} / ${SKILL_INDEX.length} Skills</span><span>10 Class × Q·W·E·R·F</span>`;
+          listCount.innerHTML = `<span>${out.length} / ${SKILL_INDEX.length} Skills</span><span>10 Class × 10 Cảnh Giới × Q-F</span>`;
         } else {
           const filterG = selectedGlslCat !== "all";
           for (let i = 0; i < GLSL_INDEX.length; i++) {
@@ -1119,7 +1286,7 @@
             parts[i - startIdx] =
               `<button class="vfx-item${selId === e.id ? " selected" : ""}" data-skill-id="${e.id}">` +
               `<span class="vfx-id">${e.code}</span>` +
-              `<div class="vfx-meta"><div class="vfx-name">[${sk.slot}] ${escHtml(sk.shortName)}</div><div class="vfx-sub">${escHtml(sk.classShort)} • ${escHtml(sk.castAnim)} • #A${sk.impactAtom}</div></div>` +
+              `<div class="vfx-meta"><div class="vfx-name">[${sk.slot}] ${escHtml(sk.shortName)}</div><div class="vfx-sub">${escHtml(sk.classShort)} • ${escHtml(sk.aspectShort || "Origin")} • ${escHtml(sk.castAnim)}</div></div>` +
               `<span class="vfx-swatch" style="background:${e.hex}"></span></button>`;
           }
         } else {
@@ -1188,6 +1355,15 @@
         }
         applyFiltersAndRender(true);
       });
+      if (selSkillAspect) {
+        selSkillAspect.addEventListener("change", (e) => {
+          selectedSkillAspect = e.target.value;
+          const aspObj = (window.VFX_SKILL_ASPECTS || []).find((a) => a.id === selectedSkillAspect);
+          if (aspObj) skillRunner.setClass(skillRunner.activeClassId, aspObj.idx * 20);
+          applyFiltersAndRender(true);
+          if (aspObj) castSlotInteractive("Q");
+        });
+      }
 
       listEl.addEventListener("click", (e) => {
         const item = e.target.closest(".vfx-item");
@@ -1300,9 +1476,18 @@
         b.onclick = () => applyQuality(b.dataset.q);
       });
 
-      let camYaw = 0.48, camPitch = 0.34, camDist = 22.5, dragging = false, lastX = 0, lastY = 0;
+      let camYaw = 0.48, camPitch = 0.34, camDist = 22.5, camLookY = 3.2;
+      let camTargetPitch = 0.34, camTargetDist = 22.5, camTargetLookY = 3.2, camPunch = 0;
+      let dragging = false, lastX = 0, lastY = 0;
       const btnResetCamEl = document.getElementById("btnResetCam");
-      if (btnResetCamEl) btnResetCamEl.onclick = () => { camYaw = 0.48; camPitch = 0.34; camDist = 22.5; };
+      if (btnResetCamEl) btnResetCamEl.onclick = () => {
+        camYaw = 0.48;
+        if (bankMode === "skills") {
+          camTargetPitch = 0.27; camTargetDist = 16.2; camTargetLookY = 1.95;
+        } else {
+          camTargetPitch = 0.34; camTargetDist = 22.5; camTargetLookY = 3.2;
+        }
+      };
       const raycaster = new THREE.Raycaster(), pointerNdc = new THREE.Vector2();
       canvas.addEventListener("contextmenu", (e) => e.preventDefault());
       canvas.addEventListener("pointerdown", (e) => {
@@ -1334,10 +1519,15 @@
         }
         if (!dragging) return;
         camYaw -= (e.clientX - lastX) * 0.006;
-        camPitch = Math.max(0.12, Math.min(1.15, camPitch + (e.clientY - lastY) * 0.005));
+        camTargetPitch = Math.max(0.12, Math.min(1.15, camTargetPitch + (e.clientY - lastY) * 0.005));
+        camPitch = camTargetPitch;
         lastX = e.clientX; lastY = e.clientY;
       });
-      canvas.addEventListener("wheel", (e) => { e.preventDefault(); camDist = Math.max(8, Math.min(46, camDist + e.deltaY * 0.012)); }, { passive: false });
+      canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        camTargetDist = Math.max(8, Math.min(46, camTargetDist + e.deltaY * 0.012));
+        camDist = camTargetDist;
+      }, { passive: false });
 
       window.addEventListener("resize", () => {
         camera.aspect = window.innerWidth / window.innerHeight;
@@ -1479,11 +1669,14 @@
           close: () => switchMode("master", false),
         },
         skills: {
-          list: window.VFX_SKILLS_1000 || [],
+          list: window.VFX_SKILLS_10000 || window.VFX_SKILLS_1000 || [],
+          list1000: window.VFX_SKILLS_1000 || [],
           classes: window.VFX_SKILL_CLASSES || [],
           slots: window.VFX_SKILL_SLOTS || [],
+          aspects: window.VFX_SKILL_ASPECTS || [],
           loadouts: window.VFX_SKILL_LOADOUTS || {},
           runner: skillRunner,
+          combatFx,
           caster: casterChar,
           dummy: heroChar,
           open: (classId) => {
@@ -1525,6 +1718,7 @@
             if (opts.cls !== undefined || opts.classId !== undefined) selectedSkillClass = String(opts.cls ?? opts.classId ?? "all");
             if (opts.slot !== undefined) selectedSkillSlot = String(opts.slot ?? "all");
             if (opts.castAnim !== undefined) selectedCastAnim = String(opts.castAnim ?? "all");
+            if (opts.aspect !== undefined || opts.aspectId !== undefined) selectedSkillAspect = String(opts.aspect ?? opts.aspectId ?? "all");
             if (opts.search !== undefined) {
               searchTxt = String(opts.search || "");
               document.getElementById("inpSearch").value = searchTxt;
@@ -1535,6 +1729,7 @@
           },
           getState: () => ({
             mode: bankMode,
+            camDist: +camDist.toFixed(2),
             ...skillRunner.getState(),
             casterState: casterChar.getState(),
             dummyState: heroChar.getState(),
@@ -1558,6 +1753,12 @@
         casterChar.update(dt, elapsed);
         heroChar.update(dt, elapsed);
         skillRunner.update(dt);
+        combatFx.update(dt, elapsed, casterChar);
+
+        if (ultBannerTimer > 0) {
+          ultBannerTimer -= dt;
+          if (ultBannerTimer <= 0 && ultBannerEl) ultBannerEl.classList.add("hidden");
+        }
         if (autoShow) {
           autoTimer -= dt;
           if (autoTimer <= 0) {
@@ -1568,6 +1769,13 @@
           }
         }
 
+        const camLerp = 1.0 - Math.pow(0.002, dt);
+        camDist += (camTargetDist - camDist) * camLerp;
+        camPitch += (camTargetPitch - camPitch) * camLerp;
+        camLookY += (camTargetLookY - camLookY) * camLerp;
+        camPunch *= Math.pow(0.005, dt);
+        const effDist = Math.max(9.0, camDist - Math.min(0.95, camPunch * 0.45));
+
         const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
         let sx = 0, sy = 0;
         if (shakeTime > 0) {
@@ -1577,8 +1785,36 @@
           shakeMag *= Math.pow(0.2, dt * 4);
         }
 
-        camera.position.set(Math.sin(camYaw) * camDist * cp + sx, 2.1 + sp * camDist + sy, Math.cos(camYaw) * camDist * cp);
-        camera.lookAt(sx * 0.4, 3.2 + sy * 0.4, 0);
+        camera.position.set(Math.sin(camYaw) * effDist * cp + sx, 1.45 + sp * effDist + sy, Math.cos(camYaw) * effDist * cp);
+        camera.lookAt(sx * 0.4, camLookY + sy * 0.4, 0);
+
+        if (dummyHudEl) {
+          const showDummyHud = bankMode === "skills" && heroChar.enabled && !glslRunner.active;
+          dummyHudEl.classList.toggle("hidden", !showDummyHud);
+          if (showDummyHud) {
+            const dc = skillRunner.dummyCombat;
+            const sc = projectToScreen(heroChar.curX, heroChar.curY + (heroChar.airY || 0) + 2.38, heroChar.curZ);
+            if (sc.visible) {
+              const cx = Math.max(105, Math.min(window.innerWidth - 345, sc.x));
+              const cy = Math.max(115, Math.min(window.innerHeight - 105, sc.y));
+              dummyHudEl.style.left = Math.round(cx) + "px";
+              dummyHudEl.style.top = Math.round(cy) + "px";
+              const hpPct = Math.max(0, Math.min(100, (dc.hp / dc.maxHp) * 100));
+              const lagPct = Math.max(hpPct, Math.min(100, (dc.lagHp / dc.maxHp) * 100));
+              const poisePct = dc.brokenTimer > 0 ? Math.min(100, (dc.brokenTimer / 3.6) * 100) : Math.max(0, Math.min(100, (dc.poise / dc.maxPoise) * 100));
+              dummyHpFillEl.style.width = hpPct.toFixed(1) + "%";
+              dummyHpLagEl.style.width = lagPct.toFixed(1) + "%";
+              dummyPoiseFillEl.style.width = poisePct.toFixed(1) + "%";
+              dummyPoiseFillEl.style.background = dc.brokenTimer > 0 ? "linear-gradient(90deg, #38bdf8, #e0f2fe)" : "linear-gradient(90deg, #f59e0b, #fde047)";
+              dummyHpTxtEl.textContent = dc.brokenTimer > 0 ? `BREAK! ${(dc.hp / 1000).toFixed(1)}K` : `${dc.hp.toLocaleString("en-US")}`;
+              dummyLabelEl.textContent = dc.koCount > 0 ? `🎯 ĐỐI THỦ (K.O. ${dc.koCount})` : "🎯 ĐỐI THỦ (DUMMY)";
+              dummyHudEl.classList.toggle("broken", dc.brokenTimer > 0);
+              dummyDebuffsEl.innerHTML = dc.debuffs.map((d) => `<span class="dummy-debuff" style="color:${d.color};border-color:${d.color}">${escHtml(d.label)}</span>`).join("");
+            } else {
+              dummyHudEl.classList.add("hidden");
+            }
+          }
+        }
 
         if (glslRunner.active) {
           glslRunner.render(renderer, elapsed);
