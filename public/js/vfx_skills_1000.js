@@ -26,11 +26,11 @@
       label: "Q · Chiêu Khởi Công",
       short: "Q · Đánh Chính",
       baseCdMs: 1400,
-      castMs: 820,
-      impactDelayMs: 310,
+      castMs: 860,
+      impactDelayMs: 320,
       scale: 0.92,
-      castAnims: ["CastSlash", "CastThrust", "CastSlash", "CastDash"],
-      moveTypes: ["lunge", "none", "lunge", "dash_through"],
+      castAnims: ["CastSlash", "CastThrust", "CastBlinkStrike", "CastRisingDragon"],
+      moveTypes: ["lunge", "lunge", "blink_behind", "rising_spiral"],
       targetLoc: "target",
     },
     {
@@ -39,11 +39,11 @@
       label: "W · Đột Kích / Di Chuyển",
       short: "W · Đột Kích",
       baseCdMs: 2800,
-      castMs: 920,
-      impactDelayMs: 340,
+      castMs: 1120,
+      impactDelayMs: 520,
       scale: 1.02,
-      castAnims: ["CastDash", "CastSpin", "CastThrust", "CastDash"],
-      moveTypes: ["dash_through", "lunge", "dash_through", "backstep"],
+      castAnims: ["CastZigZagDash", "CastDash", "CastBlinkStrike", "CastSpin"],
+      moveTypes: ["zigzag_dash", "dash_through", "blink_behind", "lunge"],
       targetLoc: "caster_to_target",
     },
     {
@@ -55,8 +55,8 @@
       castMs: 1080,
       impactDelayMs: 380,
       scale: 1.08,
-      castAnims: ["CastBarrier", "CastNova", "CastSummon", "CastSpin"],
-      moveTypes: ["none", "backstep", "none", "lunge"],
+      castAnims: ["CastBarrier", "CastNova", "CastSummon", "CastRisingDragon"],
+      moveTypes: ["none", "backstep", "none", "rising_spiral"],
       targetLoc: "self",
     },
     {
@@ -65,11 +65,11 @@
       label: "R · Tuyệt Kỹ Xung Kích",
       short: "R · Tuyệt Kỹ",
       baseCdMs: 6400,
-      castMs: 1200,
-      impactDelayMs: 520,
+      castMs: 1320,
+      impactDelayMs: 680,
       scale: 1.18,
-      castAnims: ["CastBeam", "CastSlam", "CastSummon", "CastNova"],
-      moveTypes: ["none", "leap_slam", "lunge", "backstep"],
+      castAnims: ["CastSkyPlunge", "CastBeam", "CastAirCombo", "CastSlam"],
+      moveTypes: ["sky_plunge", "none", "air_combo", "leap_slam"],
       targetLoc: "target",
     },
     {
@@ -78,14 +78,57 @@
       label: "F · Tối Thượng Đại Chiêu",
       short: "F · Tối Thượng",
       baseCdMs: 9500,
-      castMs: 1620,
-      impactDelayMs: 920,
+      castMs: 1580,
+      impactDelayMs: 880,
       scale: 1.32,
-      castAnims: ["CastUltimate", "CastUltimate", "CastSlam", "CastSummon"],
-      moveTypes: ["ascend", "leap_slam", "ascend", "dash_through"],
+      castAnims: ["CastUltimate", "CastSkyPlunge", "CastMeteorBarrage", "CastAirCombo"],
+      moveTypes: ["ascend", "sky_plunge", "omni_barrage", "air_combo"],
       targetLoc: "target",
     },
   ];
+
+  const ANIM_DEFAULT_MOVE = {
+    CastSlash: "lunge",
+    CastSpin: "lunge",
+    CastThrust: "lunge",
+    CastSlam: "leap_slam",
+    CastBeam: "none",
+    CastSummon: "none",
+    CastNova: "backstep",
+    CastBarrier: "none",
+    CastDash: "dash_through",
+    CastUltimate: "ascend",
+    CastZigZagDash: "zigzag_dash",
+    CastSkyPlunge: "sky_plunge",
+    CastAirCombo: "air_combo",
+    CastBlinkStrike: "blink_behind",
+    CastRisingDragon: "rising_spiral",
+    CastMeteorBarrage: "omni_barrage",
+  };
+
+  function pickSemanticAnim(stem, slotSpec, vIdx, cIdx, aIdx, asp) {
+    const s = slotSpec.slot;
+    const pool = slotSpec.castAnims;
+    const idx = (vIdx + cIdx + asp.animShift) % pool.length;
+    if ((aIdx + vIdx) % 3 === 0) {
+      if (stem.indexOf("Giáng") !== -1 || stem.indexOf("Cắm") !== -1 || stem.indexOf("Thiên Thạch") !== -1 || stem.indexOf("Trọng Kiếm") !== -1) {
+        return s === "Q" ? "CastSlam" : "CastSkyPlunge";
+      }
+      if (stem.indexOf("Lướt") !== -1 || stem.indexOf("Thuấn") !== -1 || stem.indexOf("Bộ") !== -1 || stem.indexOf("Ảnh") !== -1) {
+        return vIdx % 2 === 0 ? "CastZigZagDash" : "CastBlinkStrike";
+      }
+      if (stem.indexOf("Long") !== -1 || stem.indexOf("Rồng") !== -1 || stem.indexOf("Thăng") !== -1 || stem.indexOf("Lốc") !== -1 || stem.indexOf("Vòi") !== -1) {
+        return "CastRisingDragon";
+      }
+      if (stem.indexOf("Vạn") !== -1 || stem.indexOf("Liên") !== -1 || stem.indexOf("Loạn") !== -1 || stem.indexOf("Cửu") !== -1) {
+        return s === "Q" || s === "W" ? "CastAirCombo" : "CastMeteorBarrage";
+      }
+      if (stem.indexOf("Tia") !== -1 || stem.indexOf("Pháo") !== -1 || stem.indexOf("Trụ") !== -1 || stem.indexOf("Phun") !== -1 || stem.indexOf("Xạ") !== -1 || stem.indexOf("Hố Đen") !== -1) {
+        return "CastBeam";
+      }
+    }
+    return pool[idx];
+  }
 
   // 10 Hero Classes with distinct palettes, weapon styles, atom affinities, and Master VFX categories
   const VFX_SKILL_CLASSES = [
@@ -281,7 +324,21 @@
     },
   ];
 
-  // 20 evocative Rank / Aspect suffixes so each (Class, Slot, Index 0..19) yields a unique Vietnamese name
+  // 10 Mastery Aspects × 1,000 base Class/Slot/Rank skills = 10,000 Unique Skills (#S00001..#S10000)
+  const VFX_SKILL_ASPECTS = [
+    { idx: 0, id: "origin",    label: "💠 Bản Nguyên (Origin · 1–1K)", short: "Bản Nguyên", palShift: 0,  modShift: 0, animShift: 0, moveShift: 0, reactShift: 0, scaleBoost: 0.00, cdMult: 1.00 },
+    { idx: 1, id: "astral",    label: "🌌 Tinh Tú (Astral · 1K–2K)",    short: "Tinh Tú",    palShift: 2,  modShift: 3, animShift: 1, moveShift: 1, reactShift: 1, scaleBoost: 0.04, cdMult: 0.96 },
+    { idx: 2, id: "abyss",     label: "🕳️ Vực Thẳm (Abyss · 2K–3K)",     short: "Vực Thẳm",   palShift: 4,  modShift: 4, animShift: 2, moveShift: 2, reactShift: 2, scaleBoost: 0.07, cdMult: 1.04 },
+    { idx: 3, id: "tempest",   label: "🌪️ Cuồng Bão (Tempest · 3K–4K)",  short: "Cuồng Bão",  palShift: 6,  modShift: 1, animShift: 3, moveShift: 3, reactShift: 3, scaleBoost: 0.05, cdMult: 0.90 },
+    { idx: 4, id: "titan",     label: "🛡️ Cự Thần (Titan · 4K–5K)",     short: "Cự Thần",    palShift: 9,  modShift: 1, animShift: 2, moveShift: 1, reactShift: 1, scaleBoost: 0.14, cdMult: 1.10 },
+    { idx: 5, id: "phantom",   label: "👻 Huyễn Ảnh (Phantom · 5K–6K)",  short: "Huyễn Ảnh",  palShift: 11, modShift: 2, animShift: 1, moveShift: 2, reactShift: 2, scaleBoost: 0.02, cdMult: 0.85 },
+    { idx: 6, id: "celestial", label: "👑 Thiên Giới (Celestial · 6K–7K)",short: "Thiên Giới", palShift: 13, modShift: 3, animShift: 3, moveShift: 1, reactShift: 3, scaleBoost: 0.09, cdMult: 1.02 },
+    { idx: 7, id: "crimson",   label: "🩸 Huyết Sát (Crimson · 7K–8K)",  short: "Huyết Sát",  palShift: 15, modShift: 4, animShift: 2, moveShift: 3, reactShift: 0, scaleBoost: 0.08, cdMult: 0.92 },
+    { idx: 8, id: "glacier",   label: "🧊 Vĩnh Băng (Glacier · 8K–9K)",  short: "Vĩnh Băng",  palShift: 17, modShift: 2, animShift: 1, moveShift: 2, reactShift: 1, scaleBoost: 0.06, cdMult: 1.05 },
+    { idx: 9, id: "omega",     label: "♾️ Vô Cực Omega (Omega · 9K–10K)",short: "Omega",      palShift: 19, modShift: 4, animShift: 3, moveShift: 1, reactShift: 2, scaleBoost: 0.16, cdMult: 0.82 },
+  ];
+
+  // 20 evocative Rank suffixes per (Aspect, Class, Slot)
   const VARIANT_RANKS = [
     ["so_cap", "Sơ Cấp", 1],
     ["nhap_mon", "Nhập Môn", 1],
@@ -305,10 +362,15 @@
     ["toi_thuong", "Tối Thượng", 5],
   ];
 
+  const VFX_SKILLS_10000 = [];
   const VFX_SKILLS_1000 = [];
   const VFX_SKILL_BY_ID = Object.create(null);
   const VFX_SKILL_BY_KEY = Object.create(null);
   const VFX_SKILL_LOADOUTS = Object.create(null);
+
+  for (let c = 0; c < VFX_SKILL_CLASSES.length; c++) {
+    VFX_SKILL_LOADOUTS[VFX_SKILL_CLASSES[c].id] = [];
+  }
 
   const usedKeys = new Set();
   const usedNames = new Set();
@@ -316,159 +378,206 @@
 
   let skillId = 0;
 
-  for (let cIdx = 0; cIdx < VFX_SKILL_CLASSES.length; cIdx++) {
-    const cls = VFX_SKILL_CLASSES[cIdx];
-    const catPresets = CAT_PRESET_IDS[cls.cat] || [1, 2, 3];
-    VFX_SKILL_LOADOUTS[cls.id] = [];
+  for (let aIdx = 0; aIdx < VFX_SKILL_ASPECTS.length; aIdx++) {
+    const asp = VFX_SKILL_ASPECTS[aIdx];
 
-    for (let sIdx = 0; sIdx < VFX_SKILL_SLOTS.length; sIdx++) {
-      const slotSpec = VFX_SKILL_SLOTS[sIdx];
-      const stems = cls.stems[slotSpec.slot];
+    for (let cIdx = 0; cIdx < VFX_SKILL_CLASSES.length; cIdx++) {
+      const cls = VFX_SKILL_CLASSES[cIdx];
+      const catPresets = CAT_PRESET_IDS[cls.cat] || [1, 2, 3];
 
-      for (let vIdx = 0; vIdx < 20; vIdx++) {
-        skillId += 1;
-        const code = "#S" + String(skillId).padStart(4, "0");
-        const rank = VARIANT_RANKS[vIdx];
-        const stem = stems[vIdx % stems.length];
-        const name = stem + " · " + rank[1] + " (" + cls.short + " " + slotSpec.slot + ")";
-        const key =
-          cls.id + "_" + slotSpec.slot.toLowerCase() + "_" + String(vIdx + 1).padStart(2, "0") + "_" + rank[0];
+      for (let sIdx = 0; sIdx < VFX_SKILL_SLOTS.length; sIdx++) {
+        const slotSpec = VFX_SKILL_SLOTS[sIdx];
+        const stems = cls.stems[slotSpec.slot];
 
-        if (usedKeys.has(key) || usedNames.has(name)) {
-          throw new Error("Duplicate skill key/name: " + key + " / " + name);
+        for (let vIdx = 0; vIdx < 20; vIdx++) {
+          skillId += 1;
+          const code = "#S" + String(skillId).padStart(5, "0");
+          const legacyCode = skillId <= 1000 ? "#S" + String(skillId).padStart(4, "0") : null;
+          const rank = VARIANT_RANKS[vIdx];
+          const stem = stems[vIdx % stems.length];
+
+          const name =
+            aIdx === 0
+              ? stem + " · " + rank[1] + " (" + cls.short + " " + slotSpec.slot + ")"
+              : asp.short + " · " + stem + " " + rank[1] + " (" + cls.short + " " + slotSpec.slot + ")";
+          const shortName = aIdx === 0 ? stem + " (" + rank[1] + ")" : asp.short + " · " + stem;
+          const key =
+            aIdx === 0
+              ? cls.id + "_" + slotSpec.slot.toLowerCase() + "_" + String(vIdx + 1).padStart(2, "0") + "_" + rank[0]
+              : asp.id + "_" + cls.id + "_" + slotSpec.slot.toLowerCase() + "_" + String(vIdx + 1).padStart(2, "0") + "_" + rank[0];
+
+          if (usedKeys.has(key) || usedNames.has(name)) {
+            throw new Error("Duplicate skill key/name: " + key + " / " + name);
+          }
+
+          const tier = Math.min(5, Math.max(1, Math.round((rank[2] + (sIdx === 4 ? 5 : sIdx + 1) + (aIdx >= 7 ? 1 : 0)) * 0.5)));
+          const palBase = cls.palettes[(vIdx + sIdx) % cls.palettes.length];
+          const palIdx = aIdx === 0 ? palBase : (palBase + asp.palShift + (vIdx % 2)) % 20;
+          const pal = PALETTES[palIdx] || { core: 0xfff3b0, mid: cls.accent || 0x4df3d8, label: cls.short };
+
+          const castAnim = pickSemanticAnim(stem, slotSpec, vIdx, cIdx, aIdx, asp);
+          const moveType = ANIM_DEFAULT_MOVE[castAnim] || slotSpec.moveTypes[(vIdx + cIdx + asp.moveShift) % slotSpec.moveTypes.length];
+          const moveDist =
+            moveType === "dash_through" || moveType === "zigzag_dash"
+              ? 3.8
+              : moveType === "lunge"
+              ? 1.55
+              : moveType === "leap_slam" || moveType === "sky_plunge" || moveType === "air_combo" || moveType === "rising_spiral"
+              ? 2.6
+              : moveType === "blink_behind" || moveType === "omni_barrage"
+              ? 3.4
+              : moveType === "ascend"
+              ? 0.75
+              : moveType === "backstep"
+              ? 1.15
+              : 0.0;
+
+          const targetReaction = cls.reactions[(vIdx + sIdx + asp.reactShift) % cls.reactions.length];
+          const usePreset = aIdx > 0 || vIdx % 2 === 1 || sIdx >= 3;
+          const presetId = usePreset
+            ? catPresets[(vIdx * 13 + sIdx * 31 + cIdx * 7 + aIdx * 29) % catPresets.length]
+            : 0;
+
+          const chargeF = cls.chargeFamilies[(vIdx + sIdx + aIdx) % cls.chargeFamilies.length];
+          const chargeV = (vIdx * 3 + sIdx * 2 + cIdx + aIdx) % 10;
+          const chargeM = (vIdx + asp.modShift) % 5;
+          const chargeAtom = atomIdFn(chargeF, chargeV, palIdx, chargeM);
+
+          const impactF = cls.impactFamilies[(vIdx + sIdx * 2 + aIdx) % cls.impactFamilies.length];
+          const baseImpV = (vIdx * 7 + sIdx * 3 + cIdx + 1 + aIdx * 2) % 10;
+          const baseImpM = (vIdx + 2 + asp.modShift) % 5;
+
+          const hasFinisher = aIdx >= 5 || sIdx >= 3 || vIdx % 3 === 2;
+          const finF = cls.impactFamilies[(vIdx + 1 + aIdx) % cls.impactFamilies.length];
+          const finPal = aIdx === 0 ? cls.palettes[(vIdx + 1) % cls.palettes.length] : (palIdx + 3) % 20;
+
+          let impactAtom = 0;
+          let finisherAtom = 0;
+          let sig = "";
+          for (let attempt = 0; attempt < 50; attempt++) {
+            const iv = (baseImpV + attempt) % 10;
+            const im = (baseImpM + Math.floor(attempt / 10)) % 5;
+            impactAtom = atomIdFn(impactF, iv, palIdx, im);
+            if (impactAtom === chargeAtom) {
+              impactAtom = atomIdFn(impactF, (iv + 1) % 10, palIdx, (im + 1) % 5);
+            }
+            const fv = (vIdx * 5 + sIdx + 4 + aIdx + attempt) % 10;
+            finisherAtom = hasFinisher ? atomIdFn(finF, fv, finPal, (vIdx + 3 + aIdx + attempt) % 5) : 0;
+            sig = [castAnim, moveType, chargeAtom, impactAtom, presetId, finisherAtom, targetReaction].join("|");
+            if (!usedSigs.has(sig)) break;
+          }
+          if (usedSigs.has(sig)) {
+            throw new Error("Duplicate skill signature at " + code + ": " + sig);
+          }
+
+          const castMs =
+            castAnim === "CastSkyPlunge" || castAnim === "CastAirCombo" || castAnim === "CastMeteorBarrage"
+              ? 1420 + (vIdx % 2) * 80
+              : castAnim === "CastZigZagDash" || castAnim === "CastRisingDragon"
+              ? 1160 + (vIdx % 2) * 60
+              : Math.max(720, slotSpec.castMs + (vIdx % 3) * 60 - (aIdx === 9 ? 60 : 0));
+          const impactDelayMs =
+            castAnim === "CastSkyPlunge"
+              ? Math.round(castMs * 0.59)
+              : castAnim === "CastAirCombo"
+              ? 310
+              : castAnim === "CastMeteorBarrage"
+              ? 580
+              : castAnim === "CastZigZagDash"
+              ? 460
+              : castAnim === "CastBlinkStrike"
+              ? 420
+              : castAnim === "CastRisingDragon"
+              ? 380
+              : Math.min(castMs - 140, slotSpec.impactDelayMs + (vIdx % 4) * 35);
+          const cooldownMs = Math.max(950, Math.round((slotSpec.baseCdMs + (vIdx % 5) * 250) * asp.cdMult));
+
+          const chAtomObj = ATOM_BY_ID[chargeAtom];
+          const impAtomObj = ATOM_BY_ID[impactAtom];
+          const desc =
+            "[" +
+            asp.short +
+            " · " +
+            castAnim.replace("Cast", "") +
+            (moveType !== "none" ? " · " + moveType : "") +
+            "] Tụ ấn " +
+            (chAtomObj ? chAtomObj.shortName : "#" + chargeAtom) +
+            " → Bùng nổ " +
+            (impAtomObj ? impAtomObj.shortName : "#" + impactAtom) +
+            (presetId ? " + Master #" + presetId : "") +
+            " [" +
+            (pal.label || cls.short) +
+            "].";
+
+          const skill = {
+            id: skillId,
+            code,
+            key,
+            name,
+            shortName,
+            classId: cls.id,
+            classIdx: cIdx,
+            classLabel: cls.label,
+            classShort: cls.short,
+            aspectId: asp.id,
+            aspectIdx: aIdx,
+            aspectLabel: asp.label,
+            aspectShort: asp.short,
+            cat: cls.cat,
+            slot: slotSpec.slot,
+            slotIdx: sIdx,
+            slotLabel: slotSpec.label,
+            tier,
+            castAnim,
+            moveType,
+            moveDist,
+            castMs,
+            impactDelayMs,
+            cooldownMs,
+            scale: +(slotSpec.scale + tier * 0.04 + asp.scaleBoost).toFixed(2),
+            chargeAtom,
+            impactAtom,
+            finisherAtom,
+            presetId,
+            targetReaction,
+            targetLoc: moveType === "backstep" && sIdx === 2 ? "self" : slotSpec.targetLoc,
+            color: cls.color,
+            cCore: pal.core,
+            cMid: pal.mid,
+            desc,
+            sig,
+          };
+
+          usedKeys.add(key);
+          usedNames.add(name);
+          usedSigs.add(sig);
+          VFX_SKILLS_10000.push(skill);
+          if (aIdx === 0) VFX_SKILLS_1000.push(skill);
+          VFX_SKILL_BY_ID[skill.id] = skill;
+          VFX_SKILL_BY_KEY[skill.key] = skill;
+          VFX_SKILL_BY_KEY[skill.code] = skill;
+          if (legacyCode) VFX_SKILL_BY_KEY[legacyCode] = skill;
         }
-
-        const tier = Math.min(5, Math.max(1, Math.round((rank[2] + (sIdx === 4 ? 5 : sIdx + 1)) * 0.5)));
-        const palIdx = cls.palettes[(vIdx + sIdx) % cls.palettes.length];
-        const pal = PALETTES[palIdx] || { core: 0xfff3b0, mid: cls.accent || 0x4df3d8, label: cls.short };
-
-        // Deterministic collision-free atom & preset assignment
-        const chargeF = cls.chargeFamilies[(vIdx + sIdx) % cls.chargeFamilies.length];
-        const chargeV = (vIdx * 3 + sIdx * 2 + cIdx) % 10;
-        const chargeM = vIdx % 5;
-        const chargeAtom = atomIdFn(chargeF, chargeV, palIdx, chargeM);
-
-        const impactF = cls.impactFamilies[(vIdx + sIdx * 2) % cls.impactFamilies.length];
-        const impactV = (vIdx * 7 + sIdx * 3 + cIdx + 1) % 10;
-        const impactM = (vIdx + 2) % 5;
-        let impactAtom = atomIdFn(impactF, impactV, palIdx, impactM);
-        if (impactAtom === chargeAtom) {
-          impactAtom = atomIdFn(impactF, (impactV + 1) % 10, palIdx, (impactM + 1) % 5);
-        }
-
-        const hasFinisher = sIdx >= 3 || vIdx % 3 === 2;
-        const finF = cls.impactFamilies[(vIdx + 1) % cls.impactFamilies.length];
-        const finV = (vIdx * 5 + sIdx + 4) % 10;
-        const finisherAtom = hasFinisher
-          ? atomIdFn(finF, finV, cls.palettes[(vIdx + 1) % cls.palettes.length], (vIdx + 3) % 5)
-          : 0;
-
-        // Cycle cleanly across real VFX_CATALOG presets matching the class realm
-        const usePreset = vIdx % 2 === 1 || sIdx >= 3;
-        const presetId = usePreset
-          ? catPresets[(vIdx * 13 + sIdx * 31 + cIdx * 7) % catPresets.length]
-          : 0;
-
-        const castAnim = slotSpec.castAnims[(vIdx + cIdx) % slotSpec.castAnims.length];
-        const moveType = slotSpec.moveTypes[(vIdx + cIdx) % slotSpec.moveTypes.length];
-        const moveDist =
-          moveType === "dash_through"
-            ? 3.8
-            : moveType === "lunge"
-            ? 1.55
-            : moveType === "leap_slam"
-            ? 2.2
-            : moveType === "ascend"
-            ? 0.75
-            : moveType === "backstep"
-            ? 1.15
-            : 0.0;
-
-        const targetReaction = cls.reactions[(vIdx + sIdx) % cls.reactions.length];
-        const castMs = slotSpec.castMs + (vIdx % 3) * 60;
-        const impactDelayMs = Math.min(castMs - 140, slotSpec.impactDelayMs + (vIdx % 4) * 35);
-        const cooldownMs = slotSpec.baseCdMs + (vIdx % 5) * 250;
-
-        const sig = [castAnim, moveType, chargeAtom, impactAtom, presetId, finisherAtom, targetReaction].join("|");
-        if (usedSigs.has(sig)) {
-          throw new Error("Duplicate skill signature at " + code + ": " + sig);
-        }
-
-        const chAtomObj = ATOM_BY_ID[chargeAtom];
-        const impAtomObj = ATOM_BY_ID[impactAtom];
-        const desc =
-          "[" +
-          castAnim.replace("Cast", "") +
-          (moveType !== "none" ? " · " + moveType : "") +
-          "] Tụ ấn " +
-          (chAtomObj ? chAtomObj.shortName : "#" + chargeAtom) +
-          " → Bùng nổ " +
-          (impAtomObj ? impAtomObj.shortName : "#" + impactAtom) +
-          (presetId ? " + Master #" + presetId : "") +
-          " [" +
-          (pal.label || cls.short) +
-          "].";
-
-        const skill = {
-          id: skillId,
-          code,
-          key,
-          name,
-          shortName: stem + " (" + rank[1] + ")",
-          classId: cls.id,
-          classIdx: cIdx,
-          classLabel: cls.label,
-          classShort: cls.short,
-          cat: cls.cat,
-          slot: slotSpec.slot,
-          slotIdx: sIdx,
-          slotLabel: slotSpec.label,
-          tier,
-          castAnim,
-          moveType,
-          moveDist,
-          castMs,
-          impactDelayMs,
-          cooldownMs,
-          scale: +(slotSpec.scale + tier * 0.04).toFixed(2),
-          chargeAtom,
-          impactAtom,
-          finisherAtom,
-          presetId,
-          targetReaction,
-          targetLoc: moveType === "backstep" && sIdx === 2 ? "self" : slotSpec.targetLoc,
-          color: cls.color,
-          cCore: pal.core,
-          cMid: pal.mid,
-          desc,
-          sig,
-        };
-
-        usedKeys.add(key);
-        usedNames.add(name);
-        usedSigs.add(sig);
-        VFX_SKILLS_1000.push(skill);
-        VFX_SKILL_BY_ID[skill.id] = skill;
-        VFX_SKILL_BY_KEY[skill.key] = skill;
-        VFX_SKILL_BY_KEY[skill.code] = skill;
       }
-    }
 
-    // Build 20 ready-to-play 5-skill [Q,W,E,R,F] loadouts for each Hero Class
-    const baseOffset = cIdx * 100;
-    for (let l = 0; l < 20; l++) {
-      VFX_SKILL_LOADOUTS[cls.id].push({
-        Q: VFX_SKILLS_1000[baseOffset + l].id,
-        W: VFX_SKILLS_1000[baseOffset + 20 + l].id,
-        E: VFX_SKILLS_1000[baseOffset + 40 + l].id,
-        R: VFX_SKILLS_1000[baseOffset + 60 + l].id,
-        F: VFX_SKILLS_1000[baseOffset + 80 + l].id,
-      });
+      // 20 ready-to-play [Q,W,E,R,F] loadouts per (Aspect, Class) = 200 per class
+      const baseOffset = aIdx * 1000 + cIdx * 100;
+      for (let l = 0; l < 20; l++) {
+        VFX_SKILL_LOADOUTS[cls.id].push({
+          Q: VFX_SKILLS_10000[baseOffset + l].id,
+          W: VFX_SKILLS_10000[baseOffset + 20 + l].id,
+          E: VFX_SKILLS_10000[baseOffset + 40 + l].id,
+          R: VFX_SKILLS_10000[baseOffset + 60 + l].id,
+          F: VFX_SKILLS_10000[baseOffset + 80 + l].id,
+        });
+      }
     }
   }
 
   root.VFX_SKILL_SLOTS = VFX_SKILL_SLOTS;
   root.VFX_SKILL_CLASSES = VFX_SKILL_CLASSES;
+  root.VFX_SKILL_ASPECTS = VFX_SKILL_ASPECTS;
+  root.VFX_SKILLS_10000 = VFX_SKILLS_10000;
   root.VFX_SKILLS_1000 = VFX_SKILLS_1000;
   root.VFX_SKILL_BY_ID = VFX_SKILL_BY_ID;
   root.VFX_SKILL_BY_KEY = VFX_SKILL_BY_KEY;
